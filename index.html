@@ -1010,11 +1010,15 @@ markers[i].setLatLng(pt);
 let inputs=panels[i].querySelectorAll('input');inputs[0].value=pt.lat.toFixed(5);inputs[1].value=pt.lng.toFixed(5);
 if(!restoring)loadArchive(i);if(draft===null)select(i)
 }
-function measure(points){
+function fieldMeters(points){
 const rad=Math.PI/180, origin=points[0],lat=points.reduce((s,p)=>s+p.lat,0)/points.length*rad;
 const e=.00669437999014,k=1-e*Math.sin(lat)**2;
 const dx=6378137*rad*Math.cos(lat)/Math.sqrt(k),dy=6378137*rad*(1-e)/k**1.5;
 const p=points.map(a=>[(a.lng-origin.lng)*dx,(a.lat-origin.lat)*dy]);
+return {p,origin,dx,dy}
+}
+function measure(points){
+const {p,origin,dx,dy}=fieldMeters(points);
 const cross=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
 const touches=(a,b,c,d)=>[0,1].every(j=>Math.max(a[j],b[j])>=Math.min(c[j],d[j])&&Math.max(c[j],d[j])>=Math.min(a[j],b[j]))&&cross(a,b,c)*cross(a,b,d)<=0&&cross(c,d,a)*cross(c,d,b)<=0;
 let area=0,x=0,y=0,n=p.length;
@@ -2609,7 +2613,7 @@ async function openCalcLink(){
  });
 
  const statusMap=$('ruInfo');const markOk=()=>statusMap.toggleAttribute('data-ok',statusMap.textContent.startsWith('Спутник ·'));new MutationObserver(markOk).observe(statusMap,{childList:true});markOk();go(0);
-if(!isShared){
+{
 const intro=document.createElement('div');
 intro.id='farmIntro';
 intro.innerHTML=`<div class="wrap"><div class="brand">${crest}Агропрогноз</div>
@@ -2618,7 +2622,12 @@ intro.innerHTML=`<div class="wrap"><div class="brand">${crest}Агропрогн
 <button type="button">Рассчитать урожай <span>↓</span></button></div>
 <canvas aria-label="Объёмная модель хозяйства с двумя полями" role="img"></canvas></div></div>`;
 top.before(intro);
-intro.querySelector('button').onclick=()=>top.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+const home=top.querySelector('.brand');
+home.role='button';home.tabIndex=0;home.title='Показать ферму';home.style.cursor='pointer';
+home.onclick=()=>window.scrollTo({top:0,behavior:reduced.matches?'instant':'smooth'});
+home.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();home.click()}};
+if(isShared)top.scrollIntoView();
+intro.querySelector('button').onclick=()=>$('overview').hidden?go(0):top.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
 const c=intro.querySelector('canvas'),g=c.getContext('2d');
 c.width=1500;c.height=1320;
 let yaw=.62,lean=.51,tx=yaw,ty=lean,frame=0;
@@ -2628,27 +2637,129 @@ const clamp=t=>Math.max(0,Math.min(1,t));
 function smooth(t){t=clamp(t);return t*t*(3-2*t)}
 const meter=intro.querySelector('.reaping'),caption=meter.querySelector('.reapCaption'),amount=meter.querySelector('b'),goal=meter.querySelector('span'),bar=meter.querySelector('.reapTrack div');
 const tonFormat=new Intl.NumberFormat('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1});
-let harvest=null;
+let harvest=null,routes,shapeKey='';
+const shapeHint=document.createElement('div');
+shapeHint.className='shapeHint';meter.append(shapeHint);
 function refreshForecast(){
- const result=projection(snapshot());
+ const state=snapshot(),result=projection(state);
+ const points=state.rows.map(row=>row.points),areas=result.fields.map(f=>f.areaHa);
+ const key=JSON.stringify(points.map((r,i)=>r.length?r.map(p=>[p.lat,p.lng]):areas[i]));
+ if(shapeKey!==key){
+  routes=farmRoute(points,areas);shapeKey=key;time=0;last=0;
+  const count=points.filter(p=>p.length).length;
+  shapeHint.textContent=count===2?'Оба контура с карты · единый масштаб':count?'Поле '+(points[0].length?2:1)+' без контура · форма условная':'';
+  if(reduced.matches||paused)draw()
+ }
  harvest=fields.every(el=>el.querySelector('section strong'))&&Number.isFinite(result.totalT)?result:null;
  goal.textContent=harvest?'из '+tonFormat.format(result.totalT)+' т':'';
  wake()
 }
+function farmPlot(points,ha,index){
+ const area=Number.isFinite(ha)&&ha>0?ha:1;
+ const w=Math.sqrt(area*10000/1.5);
+ const raw=points.length>=3?fieldMeters(points).p.map(([x,y])=>[x,-y]):[[0,0],[w,0],[w,1.5*w],[0,1.5*w]];
+ const xs=raw.map(p=>p[0]),ys=raw.map(p=>p[1]),left=Math.min(...xs),north=Math.min(...ys);
+ return {index,raw,left,north,width:Math.max(...xs)-left,height:Math.max(...ys)-north}
+}
+function routePlot(plot,scale){
+ const {index,raw,left,north}=plot,W=plot.width*scale,H=plot.height*scale;
+ const x0=(index?2.705:-2.705)-W/2,y0=1.63-H/2;
+ const ring=raw.map(([x,y])=>[x0+(x-left)*scale,y0+(y-north)*scale]);
+ const flip=W>H,across=flip?1:0,along=1-across;
+ const point=(u,v)=>flip?[v,u]:[u,v];
+ const lo=flip?y0:x0,span=Math.min(W,H);
+ const count=Math.max(4,Math.ceil(span/.87)),width=span/count;
+ const dist=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]);
+ const segments=[],runs=[];
+ let length=0,work=0,prev;
+ function add(a,b,cut){
+  const d=dist(a,b);if(d<1e-10)return;
+  const seg={a,b,d,start:length,work,cut};
+  segments.push(seg);length+=d;
+  if(cut){runs.push(seg);work+=d}
+ }
+ // Between passes, follow the shorter of the two arcs of the actual boundary.
+ function connect(a,b){
+  const n=ring.length;
+  if(a.edge===b.edge){add(a,b,false);return}
+  function arc(step){
+   let i=a.edge,r=[a],size=0;
+   while(i!==b.edge){
+    const v=ring[step>0?(i+1)%n:i];
+    size+=dist(r.at(-1),v);r.push(v);i=(i+step+n)%n
+   }
+   size+=dist(r.at(-1),b);r.push(b);return {r,size}
+  }
+  const f=arc(1),r=arc(-1),path=f.size<r.size?f.r:r.r;
+  for(let i=1;i<path.length;i++)add(path[i-1],path[i],false)
+ }
+ function scan(u){
+  const hits=[];
+  ring.forEach((a,i)=>{
+   const b=ring[(i+1)%ring.length];
+   if((a[across]>u)===(b[across]>u))return;
+   const t=(u-a[across])/(b[across]-a[across]);
+   const p=point(u,a[along]+t*(b[along]-a[along]));p.edge=i;hits.push(p)
+  });
+  return hits.sort((a,b)=>a[along]-b[along])
+ }
+ for(let k=0;k<count;k++){
+  const hits=scan(lo+(k+.5)*width);
+  if(k%2)hits.reverse();
+  for(let j=0;j+1<hits.length;j+=2){
+   const a=hits[j],b=hits[j+1];
+   if(dist(a,b)<1e-10)continue;
+   if(prev)connect(prev,a);
+   add(a,b,true);prev=b
+  }
+ }
+ // Assign crop samples only inside the outline, to the nearest cutting pass.
+ const plants=[],step=Math.max(W,H)/42;
+ const dy=Math.max(step,Math.min(W,H)/18);
+ const dx=Math.min(W/9,dy),row=Math.min(H/9,dy);
+ for(let y=y0+row/2;y<y0+H;y+=row){
+  const hits=[];
+  ring.forEach(([a,b],i)=>{
+   const [c,d]=ring[(i+1)%ring.length];
+   if((b>y)!==(d>y))hits.push(a+(c-a)*(y-b)/(d-b))
+  });
+  hits.sort((a,b)=>a-b);
+  for(let i=0;i+1<hits.length;i+=2){
+   const n=Math.max(1,Math.ceil((hits[i+1]-hits[i])/dx));
+   for(let j=0;j<n;j++){
+    const x=hits[i]+(j+.5)*(hits[i+1]-hits[i])/n,p=[x,y];
+    let best=Infinity,at=0;
+    for(const s of runs){
+     const f=clamp((p[along]-s.a[along])/(s.b[along]-s.a[along]));
+     const d=(p[across]-s.a[across])**2+(p[along]-s.a[along]-f*(s.b[along]-s.a[along]))**2;
+     if(d<best){best=d;at=(s.work+f*s.d)/work}
+    }
+    plants.push({x,y,at})
+   }
+  }
+ }
+ return {ring,segments,length,work,plants,step:Math.min(dx,row),size:Math.min(.86,width/.98)}
+}
+function farmRoute(points,areas){
+ const plots=points.map((p,i)=>farmPlot(p,areas[i],i));
+ const scale=Math.min(...plots.map(p=>Math.min(4.19/p.width,6.26/p.height)));
+ return plots.map(p=>routePlot(p,scale))
+}
 function journey(seconds){
  const t=seconds%44,field=Number(t>=20),cycle=t-field*20;
- const pass=Math.min(3,Math.floor(cycle/5)),dir=pass%2?-1:1;
- const phase=cycle-pass*5,travel=clamp(phase/4),turn=clamp(phase-4)*Math.PI;
- const lane=1.0475,returning=cycle>=19,back=smooth((cycle-19)/(field?5:1));
- const start=field?.61:-4.8,finish=field?-4.8:.61;
- const X=start+lane*(pass+.5)+(pass<3?.5*lane*(1-Math.cos(turn)):(finish-start-3*lane)*back);
- const Y=1.62+dir*(travel-.5)*5.35+(pass<3?dir*.52*Math.sin(turn):-.78*Math.sin(Math.PI*back));
- const angle=returning?Math.PI*(1+(field?1:-1)*back):pass%2?Math.PI-turn:turn;
- const fraction=(pass+travel)/4;
- return {field,pass,travel,dir,lane,returning,back,X,Y,angle,parts:field?[1,fraction]:[fraction,0]}
+ const plot=routes[field],other=routes[1-field],returning=cycle>=19;
+ const back=smooth((cycle-19)/(field?5:1)),distance=clamp(cycle/19)*plot.length;
+ const s=plot.segments.find(r=>r.start+r.d>distance)||plot.segments.at(-1);
+ const fraction=returning?1:(s.work+(s.cut?distance-s.start:0))/plot.work;
+ const a=returning?s.b:s.a,b=returning?other.segments[0].a:s.b;
+ const u=returning?back:clamp((distance-s.start)/s.d);
+ const X=a[0]+(b[0]-a[0])*u,Y=a[1]+(b[1]-a[1])*u;
+ const angle=Math.atan2(b[0]-a[0],b[1]-a[1]);
+ const machine=plot.size+(other.size-plot.size)*back;
+ return {field,returning,back,X,Y,angle,machine,parts:field?[1,fraction]:[fraction,0]}
 }
 function draw(){
-const {field,pass,travel,dir,lane,returning,back,X,Y,angle,parts}=journey(time);
+const {field,returning,back,X,Y,angle,machine,parts}=journey(time);
 const tonnes=harvest?harvest.fields.reduce((sum,f,i)=>sum+parts[i]*f.harvestT,0):0;
 const status=!harvest?'Проверьте параметры полей':returning?(field?'Уборка завершена':'Переезд на поле 2'):'Поле '+(field+1)+' · '+harvest.fields[field].crop;
 const labelText='Модель уборки · '+status;
@@ -2661,7 +2772,7 @@ let vehicle=false;
 
 g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,750,660);
 const co=Math.cos(yaw*(1-zoom)),si=Math.sin(yaw*(1-zoom));
-function pt(x,y,z=0){if(vehicle){const u=Math.cos(angle),v=Math.sin(angle);[x,y]=[X+x*u+y*v,Y-x*v+y*u]}
+function pt(x,y,z=0){if(vehicle){x*=machine;y*=machine;z*=machine;const u=Math.cos(angle),v=Math.sin(angle);[x,y]=[X+x*u+y*v,Y-x*v+y*u]}
 return [375+49*(co*x-si*y),337+49*((si*x+co*y)*tilt-z*(1-.82*zoom))]}
 function poly(color,...points){g.beginPath();for(const p of points)g.lineTo(...pt(...p));g.closePath();g.fillStyle=color;g.fill()}
 function tile(x,y,z,w,h,color){poly(color,[x,y,z],[x+w,y,z],[x+w,y+h,z],[x,y+h,z])}
@@ -2671,7 +2782,7 @@ const front=vehicle&&Math.cos(yaw*(1-zoom)-angle)<0?y:y+d;
 poly(b,[right,y,z],[right,y+d,z],[right,y+d,z+h],[right,y,z+h]);
 poly(f,[x,front,z],[x+w,front,z],[x+w,front,z+h],[x,front,z+h]);
 tile(x,y,z+h,w,d,a)}
-function dot(x,y,z,r,col){g.fillStyle=col;g.beginPath();g.arc(...pt(x,y,z),49*r,0,7);g.fill()}
+function dot(x,y,z,r,col){g.fillStyle=col;g.beginPath();g.arc(...pt(x,y,z),49*r*(vehicle?machine:1),0,7);g.fill()}
 g.save();g.shadowColor='#26432b66';g.shadowBlur=80;g.shadowOffsetY=48;tile(-4.8,-4.8,-1,9.6,9.6,'#543728');g.restore();
 box(-5,-5,-1.13,10,10,.62,'#986342','#593727','#835136');
 box(-5,-5,-.52,10,10,.4,'#a17a47','#815237','#ab7041');
@@ -2692,27 +2803,28 @@ for(let i of [1,-1])poly(i>0?'#223c39':'#47675a',[1.94,-4.8,2.04],[1.94+i*1.39,-
 box(1.37,-2.85,0,1.14,.04,1.08,'#fff6dc','#fff6dc','#fff6dc');box(1.46,-2.81,0,.96,.04,.99,'#63322c','#63322c','#63322c');
 for(let i of [0,1])poly('#ffecca',[1.46+i*.9,-2.76,0],[1.52+i*.9,-2.76,0],[2.42-i*.9,-2.76,.99],[2.36-i*.9,-2.76,.99]);
 dot(1.94,-2.83,1.42,.15,'#fff3d4');tree(4,-3.12,1.55);
-for(let f=0;f<2;f++){
-let x=f?.61:-4.8;tile(x,-1.5,.01,4.19,6.27,f?'#674522':'#bd812d');
-for(let i=0;i<32;i++){
-let y=-1.5+i*.195;
-tile(x,y,.02,4.19,.15,f?'#946633':'#dca052');
-for(let j=0;j<39;j++){
-let u=x+j*.106,v=y+rand()*.07,h=.18+rand()*.17;
-const band=Math.min(3,Math.floor((u-x+.053)/lane));
-const cut=f<field||f===field&&(band<pass||band===pass&&(travel===1||dir*(v-Y)<.52));
-const growth=cut?(field&&returning?smooth((back-.62)/.38):0):1;
-if(f){
- const col=['#539335','#7fb93b','#adce48'][j%3];
- if(!growth){if(j%3===0)dot(u,v,.045,.025,'#d4ab58');continue}
- dot(u,v,.04+(h-.12)*growth,.085*growth,col);
- if(j%3===0)dot(u,v,.04+(h-.04)*growth,.043*growth,'#ffcb36')
-}else {
- const color=rand()>.5?'#ffde68':'#ffbf35';
- const base=.035+growth*.095,tip=.055+growth*(h-.055);
- poly(color,[u,v,base],[u+.11,v,base],[u+.14,v,tip],[u+.05,v,tip+.04*growth])
-}
-}}}
+routes.forEach(({ring,plants,step},f)=>{
+ g.save();g.beginPath();
+ for(const [x,y] of ring)g.lineTo(...pt(x,y,.02));
+ g.closePath();g.fillStyle=f?'#866332':'#c08634';g.fill();
+ g.strokeStyle=f?'#40602b':'#986529';g.lineWidth=1.6;g.stroke();g.clip();
+ const growth=field&&returning?smooth((back-.62)/.38):0;
+ for(const {x,y,at} of plants){
+  const grow=at<parts[f]?growth:1;
+  const h=step*(1.1+rand()*.78),v=rand();
+  if(!grow){
+   tile(x-step*.36,y,.025,step*.74,step*.26,f?'#c29756':'#f1bd57');continue
+  }
+  if(f){
+   dot(x,y,.02+grow*h*.44,step*.65*grow,v<.3?'#539335':v<.65?'#7fb93b':'#adce48');
+   if(v>.56)dot(x,y,.02+grow*h*.62,step*.29*grow,'#ffcb36')
+  }else{
+   const z=.02+h*grow;
+   poly(v>.5?'#ffde68':'#ffb934',[x-step*.63,y,.02],[x+step*.63,y,.02],[x+step*.8,y,z],[x-step*.34,y,z+.035])
+  }
+ }
+ g.restore()
+});
 vehicle=true;
 tile(-.33,-.43,.04,.86,1.14,'#78552288');
 function wheel(side,j){
@@ -2788,7 +2900,8 @@ reduced.addEventListener('change',()=>{paused=reduced.matches;label();follow()})
 window.addEventListener('scroll',follow,{passive:true});
 window.addEventListener('resize',measure);
 new ResizeObserver(measure).observe(intro);
-new MutationObserver(refreshForecast).observe(total,{childList:true});
+const farmSync=new MutationObserver(refreshForecast);
+for(const node of [total,$('size0'),$('size1')])farmSync.observe(node,{childList:true});
 refreshForecast();label();draw();measure()
 }
 
@@ -2985,6 +3098,7 @@ dialog details{padding:15px 0}dialog summary{margin-bottom:16px}
 .reapTrack{height:6px;border-radius:8px;overflow:hidden;background:#dce5ce;margin-top:6px}
 .reapTrack div{height:100%;background:#60882e;transform-origin:left}
 @media(max-width:800px){.reaping{margin:0 auto 15px;max-width:290px}.reapValue{justify-content:center}.reapValue b{font-size:26px}.reapCaption{font-size:12px}#farmIntro .pitch p{margin-bottom:12px}.farmScene canvas{width:min(100%,45svh)}}
+.shapeHint:not(:empty){margin-top:7px;color:#496254;font-size:12px}
 </style><!--Google Inc.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
