@@ -848,6 +848,7 @@ function cropNote(c){
  return (kyRefs[c.id]?kyRefs[c.id].note+" Сверьте Ky с местными данными. ":"")+(c.id==='rice'?'Без воды на затопление и фильтрацию. ':c.id==='rape'?'Ориентир 322 мм по опыту в Дагестане, 2008–2011. ':c.id==='beet'?'Ky для корнеплодов, середина диапазона. ':'')
 }
 function kyStatus(p,value){
+ if(localKy(p)===value)return 'Калибровка хозяйства';
  if(value!==p.ky)return 'Задано в расчёте';
  if(kyRefs[p.id])return kyRefs[p.id].label;
  return p.id==='beet'?'Середина диапазона ФАО':'ФАО, табл. 12'
@@ -881,7 +882,7 @@ function syncCrop(i){
 function setCrop(i,id){
  const p=crops.find(c=>c.id===id);
  if(!p||p===selectedCrops[i])return;
- selectedCrops[i]=p;kyValues[i]=p.ky;comparison=null;showComparison();
+ selectedCrops[i]=p;kyValues[i]=localKy(p)??p.ky;comparison=null;showComparison();
  const inputs=fields[i].querySelectorAll(':scope > label input');
  inputs[1].value=p.base;inputs[4].value=p.need;inputs[5].value=0;
  const geo=panels[i].querySelectorAll('input');
@@ -1229,6 +1230,74 @@ update()
 }catch(e){if(token===versions[i]){msg.className='err';msg.textContent=e.localMessage||'Нет полных данных. Проверьте подключение и период, повторите запрос или заполните три выделенных поля вручную.'}}finally{if(token===versions[i]){delete fields[i].dataset.loading;update()}}
 }
 const sharePrefix='#calc1=',isShared=location.hash.startsWith(sharePrefix);
+const journalKey='urozhay:ky2:'+location.pathname;
+const journal={};
+const seasonLimits=[new Date().getFullYear(),200,200,2000,5000,5000,5000];
+function fitKy(p,rows){
+ if(!Array.isArray(rows)||rows.length>12)return null;
+ const years=new Set(),data=[];
+ let xx=0,xy=0,n=0;
+ for(const row of rows){
+  if(!Array.isArray(row)||row.length!==7||row.some((v,i)=>!Number.isFinite(v)||v<0||v>seasonLimits[i]))return null;
+  const [year,y,b,s,r,w,d]=row;
+  if(!Number.isInteger(year)||year<1900||years.has(year)||!b||!d||y>b)return null;
+  years.add(year);
+  const x=Math.max(0,1-(s+r+w)/d),loss=1-y/b;
+  data.push([...row,x,loss]);
+  if(x>=.05-1e-10){n++;xx+=x*x;xy+=x*loss}
+ }
+ const k=n>=2?Math.round(xy/xx*10000)/10000:null;
+ const err=v=>data.reduce((sum,[,y,b,,,,,x])=>sum+(x>=.05-1e-10?Math.abs(y-b*Math.max(0,1-v*x)):0),0)/n;
+ return {data,n,k,ok:k!==null&&xy/xx<=2,err}
+}
+if(!isShared)try{
+ const saved=JSON.parse(localStorage.getItem(journalKey)||'{}');
+ for(const p of crops)if(fitKy(p,saved[p.id])?.ok)journal[p.id]=saved[p.id]
+}catch{}
+function localKy(p){const fit=fitKy(p,journal[p.id]);return fit?.ok?fit.k:undefined}
+function calibrationGroups(state){
+ return [...new Set(state.rows.map((r,i)=>profile(r,i)))].map(p=>({p,fit:fitKy(p,journal[p.id]||[]),used:state.rows.flatMap((r,i)=>profile(r,i).id===p.id?['Поле '+(i+1)+' · Ky '+fmt(r.ky,4)]:[])}))
+}
+function calibrate(p){
+ const dlg=document.createElement('dialog');dlg.className='kyForm kyJournal';
+ dlg.innerHTML='<form><h3>Калибровка Ky · '+p.name+'</h3><p>Сравните завершённые сезоны с похожими сортами и агротехникой. Потенциал — урожайность при достатке воды в том же сезоне. Возьмите её с контрольного участка. Исключите годы с потерями от болезней или заморозков.</p><p>Влага — доступный запас в почве к началу сезона в мм, не влажность в %. Осадки укажите за сезон за вычетом потерь. Для полива без орошения введите 0.</p><div class="history"></div><button type="button" class="add">+ Сезон</button><div class="kyResult" aria-live="polite"></div><details><summary>Как рассчитан Ky</summary><p>Дефицит x = 1 − (влага + полезные осадки + полив) / потребность. Потеря y = 1 − факт / потенциал. По модели ФАО оцениваем Ky = Σ(x × y) / Σ(x²). Баланс воды приближённо заменяет эвапотранспирацию. Порог 5% и минимум два года выбраны для калькулятора. Лучше взять 3–5 лет и проверить прогноз на отдельном сезоне.</p></details><p>Применение обновит оба поля с этой культурой. Журнал хранится в этом браузере и входит в PDF и Excel. Импорт Excel обновляет связанные журналы. По ссылке передаётся только итоговый Ky.</p><footer><button type="button" class="cancel">Отмена</button> <button type="submit">Применить Ky</button></footer></form>';
+ const q=s=>dlg.querySelector(s),list=q('.history'),result=q('.kyResult'),submit=q('[type=submit]');
+ let rows;
+ function preview(){
+  rows=[...list.children].map(line=>[...line.querySelectorAll('input')].map(el=>el.valueAsNumber));
+  const fit=fitKy(p,rows);
+  q('.add').disabled=rows.length>=12;submit.disabled=!fit?.ok;
+  [...list.children].forEach((line,i)=>{const x=fit?.data[i][7];line.querySelector('small').textContent=x==null?'':(x<.05-1e-10?'Пропуск · ':'Дефицит · ')+fmt(x*100,1)+'%'});
+  result.textContent=!fit?'Заполните все поля. Годы не должны повторяться, факт не может превышать потенциал.':fit.n<2?'Нужны хотя бы два сезона с дефицитом воды от 5%. Подходят '+fit.n+'.':!fit.ok?'Ky выше 2. Проверьте потенциал и водный баланс.':'Местный Ky '+fmt(fit.k,4)+' · справочный '+fmt(p.ky,2)+' · сезонов '+fit.n+' из '+rows.length+'. Средняя абсолютная ошибка на этих данных, т/га: '+fmt(fit.err(p.ky),3)+' → '+fmt(fit.err(fit.k),3)+'.'+(fit.err(fit.k)>fit.err(p.ky)?' Ошибка выросла. Проверьте исходные данные.':'')
+ }
+ function add(row){
+  const line=document.createElement('div');line.className='kyLine';
+  const year=new Date().getFullYear()-1;
+  let free=year;while(rows?.some(r=>r[0]===free))free--;
+  ['Год сбора','Факт, т/га','Потенциал, т/га','Влага, мм','Осадки, мм','Полив, мм','Потребность, мм'].forEach((label,j)=>{
+   const l=document.createElement('label'),input=document.createElement('input');l.textContent=label;
+   input.type='number';input.required=true;input.min=[1900,0,.0001,0,0,0,.0001][j];input.max=seasonLimits[j];input.step=j?'any':'1';input.value=(row||[free,'','','','',0,p.need])[j];l.append(input);line.append(l)
+  });
+  const del=document.createElement('button');del.type='button';del.textContent='Удалить';del.onclick=()=>{line.remove();preview()};
+  line.append(document.createElement('small'),del);list.append(line);preview()
+ }
+ function save(data){
+  const next={...journal};if(data)next[p.id]=data;else delete next[p.id];
+  if(!isShared)try{localStorage.setItem(journalKey,JSON.stringify(next))}catch{result.textContent='Не удалось сохранить журнал в браузере.';return}
+  if(data)journal[p.id]=data;else delete journal[p.id];
+  selectedCrops.forEach((c,i)=>{if(c.id===p.id)kyValues[i]=localKy(p)??p.ky});
+  comparison=null;showComparison();update();queueSave();dlg.close()
+ }
+ if(isShared)q('footer').previousElementSibling.textContent='В режиме общей ссылки журнал доступен только до закрытия страницы. Данные входят в отчёты.';
+ if(journal[p.id]){
+  journal[p.id].forEach(add);
+  const reset=document.createElement('button');reset.type='button';reset.textContent='Удалить журнал и вернуть справочный Ky';reset.onclick=()=>{if(confirm('Удалить историю для культуры «'+p.name+'»?'))save(null)};q('footer').before(reset)
+ }else{add();add()}
+ q('.add').onclick=()=>add();q('.cancel').onclick=()=>dlg.close();dlg.oninput=preview;
+ q('form').onsubmit=e=>{e.preventDefault();preview();if(!submit.disabled)save(rows)};
+ dlg.onclose=()=>dlg.remove();document.body.append(dlg);dlg.showModal()
+}
+
 const storageKey='urozhay:v1:'+location.pathname;
 const notice=get('saved');
 let enabled=false,queued=false;
@@ -1438,8 +1507,100 @@ function brandSheets(files){
  }
 }
 
+const kyCols=['Год','Факт, т/га','Потенц., т/га','Влага, мм','Осадки, мм','Полив, мм','Нужно, мм','Дефицит, %','Потеря, %'];
+function journalPDF({p,fit,used}){
+ const c=document.createElement('canvas');c.width=2339;c.height=1654;
+ const g=c.getContext('2d'),green='#164b36';
+ function bar(y,h,color){g.fillStyle=color;g.fillRect(80,y,2179,h)}
+ function text(s,x,y,size=34,color=green,max=2150){g.fillStyle=color;g.font='600 '+size+'px Manrope, Arial';g.fillText(s,x,y,max)}
+ g.fillStyle='#fff';g.fillRect(0,0,c.width,c.height);
+ text('Калибровка Ky   /   '+p.name,90,105,62);
+ text(used.join('     •     '),90,178,40);
+ bar(220,120,'#d8f78a');text('Справочный Ky '+fmt(p.ky,2)+'      →      Местный Ky '+fmt(fit.k,4)+'        /        Сезонов в оценке '+fit.n+' из '+fit.data.length,110,297,45);
+ text('Средняя абсолютная ошибка на введённых сезонах    '+fmt(fit.err(p.ky),3)+' → '+fmt(fit.err(fit.k),3)+' т/га',90,412,39);
+ [kyCols,...fit.data].forEach((row,i)=>{
+  const y=470+68*i;bar(y,66,i===0?green:i%2?'#eef4ec':'#fafbf7');
+  row.forEach((v,j)=>text(!i||!j?v:j>=7?fmt(v*100,2):fmt(v,3),96+j*240,y+44,30,i?row[7]<.05-1e-10?'#786554':green:'white',222))
+ });
+ text('Влага — начальный доступный запас. Осадки — полезная часть. Нужно — потребность культуры за сезон.',90,1410,32);
+ text('Ky = Σ(дефицит × потеря) / Σ(дефицит²). Сезоны с дефицитом ниже 5% исключены из оценки и ошибки.',90,1475,32);
+ text('Водный баланс приближённо заменяет эвапотранспирацию. Проверьте точность на независимом сезоне.',90,1540,32);
+ return c
+}
+function kyLink(index,fallback){
+ const s="'Калибровка Ky'!",a=8+18*index,k=s+'D'+(a+12);
+ return 'IF(COUNT('+s+'A'+a+':G'+(a+11)+')=0,'+fallback+',IF('+k+'<0,NA(),'+k+'))'
+}
+async function readKyHistory(book,links,part,cells,importedCrops,fail){
+ const history={};
+ let table;
+ for(const [i,p] of importedCrops.entries()){
+  const id=i?'C16':'B16',f=cells.get(id)?.querySelector('f')?.textContent;
+  if(!f)continue;
+  const index=importedCrops.indexOf(p)===1?1:0,a=8+18*index;
+  const match=f.match(/^IF\(COUNT\([^)]+\)=0,([0-9.eE+-]+),/);
+  if(!match||!Number.isFinite(+match[1])||f!==kyLink(index,+match[1]))fail('Неизвестная формула Ky в '+id);
+  if(!table){
+   const tab=[...book.querySelectorAll('sheet')].find(x=>x.getAttribute('name')==='Калибровка Ky');
+   const path=[...links.querySelectorAll('Relationship')].find(x=>x.getAttribute('Id')===tab?.getAttribute('r:id'))?.getAttribute('Target');
+   if(!path||!/^([/]xl[/])?worksheets[/]sheet[0-9]+[.]xml$/.test(path))fail();
+   const doc=await part(path.startsWith('/')?path.slice(1):'xl/'+path);
+   table=new Map([...doc.querySelectorAll('sheetData c')].map(c=>[c.getAttribute('r'),c]))
+  }
+  const rows=[];
+  for(let n=a;n<a+12;n++){
+   const values=[...'ABCDEFG'].map(col=>{
+    const c=table.get(col+n);if(!c)return null;
+    if(c.querySelector('f')||!['n',null].includes(c.getAttribute('t')))fail('В журнале Ky нужны числовые значения.');
+    const raw=c.querySelector('v')?.textContent?.trim();return raw?Number(raw):null
+   });
+   if(values.some(v=>v!==null))rows.push(values)
+  }
+  let value=+match[1];
+  if(rows.length){
+   const fit=fitKy(p,rows);if(!fit?.ok)fail('Проверьте журнал Ky для культуры «'+p.name+'».');
+   value=fit.k;history[p.id]=rows
+  }
+  const c=cells.get(id);c.replaceChildren();c.removeAttribute('t');
+  const v=c.ownerDocument.createElementNS(c.namespaceURI,'v');v.textContent=String(value);c.append(v)
+ }
+ return history
+}
+
+function journalExcel(files,state,ns,rel,cell){
+ let rows='',merges=[];
+ function row(n,content){rows+='<row r="'+n+'" ht="26" customHeight="1">'+content+'</row>'}
+ function band(n,s,style=5){row(n,cell('A'+n,s,style));merges.push('<mergeCell ref="A'+n+':J'+n+'"/>')}
+ band(1,'Агропрогноз     /     Калибровка Ky по сезонам',1);
+ band(2,'Вводите по одному году в строке. Влага — начальный доступный запас, осадки — полезные, нужно — сезонная потребность.');
+ band(3,'При заполнении журнала формулы B16 и C16 обновят прогноз. Ручной ввод Ky отключает связь. При импорте связанные журналы обновятся.');
+ band(4,'Ky = Σ(дефицит × потеря) / Σ(дефицит²). Минимум два года с дефицитом от 5%. Значение −1 означает, что нужна проверка данных.');
+ calibrationGroups(state).forEach(({p,fit,used},i)=>{
+  const n=6+i*18,a=n+2,b=a+11;
+  band(n,p.name+'    /    '+used.join('    •    ')+'    /    значения при экспорте',1);
+  row(n+1,[...kyCols,'В оценке'].map((v,j)=>cell('ABCDEFGHIJ'[j]+(n+1),v,1)).join(''));
+  for(let t=a;t<=b;t++){
+   const v=fit.data[t-a],x=v?.[7]||0,y=v?.[8]||0;
+   const data=seasonLimits.map((limit,j)=>{const id='ABCDEFG'[j]+t;return v?cell(id,v[j],2):'<c r="'+id+'" s="2"/>'}).join('');
+   const invalid=seasonLimits.map((limit,j)=>'ABCDEFG'[j]+t+'>'+limit).join(',');
+   row(t,data+cell('H'+t,x*100,4,'IFERROR(MAX(0,1-SUM(D'+t+':F'+t+')/G'+t+')*100,0)')+
+   cell('I'+t,y*100,4,'IFERROR((1-B'+t+'/C'+t+')*100,0)')+
+   cell('J'+t,v&&x>=.05-1e-10?1:0,4,'IF(COUNTA(A'+t+':G'+t+')=0,0,IF(OR(COUNT(A'+t+':G'+t+')<>7,MIN(A'+t+':G'+t+')<0,A'+t+'<1900,INT(A'+t+')<>A'+t+',COUNTIF(A'+a+':A'+b+',A'+t+')>1,C'+t+'<=0,G'+t+'<=0,B'+t+'>C'+t+','+invalid+'),-1,IF(H'+t+'>=4.99999999,1,0)))'))
+  }
+  const x='H'+a+':H'+b,y='I'+a+':I'+b,z='J'+a+':J'+b,k='SUMPRODUCT('+x+','+y+','+z+')/SUMPRODUCT('+x+','+x+','+z+')';
+  row(b+1,cell('A'+(b+1),'Справ. Ky',1)+cell('B'+(b+1),p.ky,4)+cell('C'+(b+1),'Местный Ky',1)+cell('D'+(b+1),fit.k??-1,4,'IF(OR(MIN('+z+')<0,SUM('+z+')<2),-1,IF('+k+'>2,-1,ROUND('+k+',4)))')+cell('E'+(b+1),'Сезонов',1)+cell('F'+(b+1),fit.n,4,'COUNTIF('+z+',1)'));
+  band(b+2,'В оценке    1 — учтён, 0 — пропущен, −1 — ошибка. Проверьте урожайность при достатке воды и исключите потери по другим причинам.');
+  if(fit.ok)band(b+3,'Ошибка на исходных данных при экспорте, т/га    '+fmt(fit.err(p.ky),3)+' → '+fmt(fit.err(fit.k),3)+'    /    Для проверки прогноза используйте отдельный год.')
+ });
+ files['xl/worksheets/sheet13.xml']='<worksheet xmlns="'+ns+'"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><cols><col min="1" max="10" width="18" customWidth="1"/></cols><sheetData>'+rows+'</sheetData><mergeCells count="'+merges.length+'">'+merges.join('')+'</mergeCells><pageSetup paperSize="8" orientation="landscape" fitToWidth="1" fitToHeight="1"/></worksheet>';
+ files['[Content_Types].xml']=files['[Content_Types].xml'].replace('</Types>','<Override PartName="/xl/worksheets/sheet13.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>');
+ files['xl/workbook.xml']=files['xl/workbook.xml'].replace('</sheets>','<sheet name="Калибровка Ky" sheetId="13" r:id="rId25"/></sheets>');
+ files['xl/_rels/workbook.xml.rels']=files['xl/_rels/workbook.xml.rels'].replace('</Relationships>','<Relationship Id="rId25" Type="'+rel+'/worksheet" Target="worksheets/sheet13.xml"/></Relationships>')
+}
+
 function makePDF(canvas,comparison,state){
  const pages=comparison?[canvas,changePage(comparison),diagramPage(comparison)]:[canvas];
+ pages.push(...state.journal.filter(g=>g.fit.ok).map(journalPDF));
  if(comparison&&impacts(comparison)){const data=impacts(comparison);pages.push(impactPage(data),...data.filter(f=>f.rows).map(barsPage),advicePage(data,comparison))}
  pages.push(ecoPage(state),optimalPage(state),planPage(state),scenarioPage(state),scenariosChartsPage(state));
  let parts=[],offsets=[],length=0;
@@ -1503,7 +1664,7 @@ async function reportMap(row,i){
  return {c,missing:!hasPhoto&&!hasSatellite&&map.hasLayer(satellite)}
 }
 get('downloadPDF').onclick=async()=>{
- const button=get('downloadPDF'),state=snapshot();
+ const button=get('downloadPDF'),state=snapshot();state.journal=calibrationGroups(state);
  if(!validSc(state.sc)||!get("farmLimit").validity.valid||!validEco(state.eco)){report.textContent="Проверьте параметры дополнительного полива.";return}
  if(state.draft!==null){report.textContent='Завершите или отмените обводку перед экспортом PDF.';return}
  if(state.rows.some(r=>r.pending)){report.textContent='Дождитесь загрузки данных.';return}
@@ -1558,7 +1719,7 @@ get('downloadPDF').onclick=async()=>{
  txt('База · Краснодарстат, 2025, табл. 12.7. Справочные значения · ФАО, табл. 5 и 12. '+(state.rows.some((r,i)=>profile(r,i).id==='rape')?'Рапс · 322 мм, Д. Сулейманов, Дагестан, 2008–2011, табл. 1.':''),80,2230,22,muted);
  state.rows.forEach((r,i)=>{
  const p=profile(r,i),ref=kyRefs[p.id];
- txt('Поле '+(i+1)+' · '+p.name+' · Ky '+fmt(r.ky,2)+' · '+kyStatus(p,r.ky)+(ref&&r.ky===p.ky?' · DOI '+ref.doi+(p.id==='barley'?' · аналог':p.id==='rice'?' · модель':''):'')+(p.id==='rice'?' · без затопления':''),80,2265+i*32,22,muted)
+ txt('Поле '+(i+1)+' · '+p.name+' · Ky '+fmt(r.ky,4)+' · '+kyStatus(p,r.ky)+(ref&&localKy(p)!==r.ky&&r.ky===p.ky?' · DOI '+ref.doi+(p.id==='barley'?' · аналог':p.id==='rice'?' · модель':''):'')+(p.id==='rice'?' · без затопления':''),80,2265+i*32,22,muted)
  }); const url=URL.createObjectURL(makePDF(c,state.comparison,state)),link=document.createElement('a');link.href=url;link.download='urozhay-'+now.toISOString().slice(0,10)+'.pdf';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
  report.textContent=maps.some(m=>m.missing)?'PDF готов. Недоступные снимки заменены схемами.':'Отчёт PDF подготовлен для печати на A4.'
  }catch(err){console.error(err);report.textContent='Не удалось создать PDF. Повторите экспорт.'}finally{button.disabled=false}
@@ -1596,7 +1757,12 @@ function excelReport(state){
  pair(5,'Урожайность, т/га',(k,i)=>[pred.fields[i].yieldTPerHa,3,k+'10*(1+'+k+'14/100)*MAX(0,1-'+k+'16*'+k+'19)']);
  row(6,cell('A6','Общий сбор, т',1)+cell('B6',pred.totalT,3,'SUM(B4:C4)'));merges.push('<mergeCell ref="B6:C6"/>');
  band(8,'01    Параметры каждого поля');
- [...names,'Коэффициент чувствительности Ky'].forEach((label,j)=>pair(9+j,label.replace('¹',''),(k,i)=>[j===7?state.rows[i].ky:val[i][j],j===0?4:2]));
+ [...names,'Коэффициент чувствительности Ky'].forEach((label,j)=>pair(9+j,label.replace('¹',''),(k,i)=>{
+ if(j!==7)return [val[i][j],j===0?4:2];
+ const p=profile(state.rows[i],i),v=state.rows[i].ky,local=localKy(p);
+ const group=i&&profile(state.rows[0],0)!==p?1:0;
+ return [v,2,local==null||local===v?kyLink(group,v):'']
+}));
  band(17,'02    Водный баланс и сценарии');
  for(const [n,label] of [[18,'Дефицит воды, мм'],[19,'Доля дефицита'],[20,'Сбор при осадках −20%, т'],[21,'Сбор при осадках +20%, т'],[22,'Прибавка от полива, т']]){
  pair(n,label,(k,i)=>{
@@ -1653,7 +1819,7 @@ function excelReport(state){
  if(state.comparison)addWorkbookPlots(files,state.comparison,ns,rel,links,cell);
  if(state.comparison&&impacts(state.comparison))impactSheet(files,impacts(state.comparison),ns,links,cell);
  if(state.comparison&&impacts(state.comparison))addImpactCharts(files,impacts(state.comparison),ns,rel,links,cell,state.comparison);
- ecoSheet(files,state,ns,rel,cell);optimalSheet(files,state,ns,rel,cell);planSheet(files,state,ns,rel,cell);scenariosSheet(files,state,ns,rel,cell);scWorkbook(files,state,ns,rel,cell,links);brandSheets(files);return excelZip(files)
+ ecoSheet(files,state,ns,rel,cell);optimalSheet(files,state,ns,rel,cell);planSheet(files,state,ns,rel,cell);scenariosSheet(files,state,ns,rel,cell);scWorkbook(files,state,ns,rel,cell,links);journalExcel(files,state,ns,rel,cell);brandSheets(files);return excelZip(files)
 
 }
 get('excel').onclick=()=>{
@@ -1706,6 +1872,7 @@ async function readReport(file){
  function textAt(id){const c=cells.get(id),v=c?.querySelector('v')?.textContent;
  return (c?.getAttribute('t')==='s'?strings[+v]:c?.querySelector('is')?.textContent??v)?.trim()}
  const importedCrops=['B3','C3'].map(id=>crops.find(p=>p.name===textAt(id)));if(importedCrops.some(p=>!p))fail('Неизвестная культура в B3 или C3. Выберите культуру в калькуляторе и выгрузите книгу заново.');
+ const history=await readKyHistory(book,links,part,cells,importedCrops,fail);
  const labels=[...names,'Коэффициент чувствительности Ky'];
  labels.forEach((v,j)=>{if(textAt('A'+(9+j))!==v.replace('¹',''))fail('Структура отчёта изменилась. Проверьте строку '+(9+j)+'.')});
  const result=['B','C'].map((col,i)=>labels.map((v,j)=>{
@@ -1755,7 +1922,7 @@ async function readReport(file){
  if(!dates.every(d=>/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d))&&new Date(d).toISOString().slice(0,10)===d&&d<=endLimit)||dates[0]>dates[1]||Date.parse(dates[1])-Date.parse(dates[0])>365*86400000)return null;
  return dates
  });
- result.crops=importedCrops;return result
+ result.history=history;result.crops=importedCrops;return result
 }
 function areaNotice(i){
  const card=fields[i],note=card.querySelector('.xlNote'),m=outlines[i].length?measure(outlines[i]):null;
@@ -1764,8 +1931,12 @@ function areaNotice(i){
  const p=selectedCrops[i];
  note.append(' · '+kyStatus(p,kyValues[i])+' ');
  const edit=document.createElement('button');edit.type='button';edit.textContent='Изменить Ky';edit.onclick=()=>editSeasonKy(i);note.append(edit);
- if(kyRefs[p.id]&&kyValues[i]!==p.ky){
- const apply=document.createElement('button');apply.type='button';apply.textContent='Взять Ky '+fmt(p.ky,2)+' из публикации';
+ const cal=document.createElement('button');cal.type='button';cal.textContent='Калибровать Ky';cal.onclick=()=>calibrate(p);note.append(' ',cal);
+ if(localKy(p)!=null&&localKy(p)!==kyValues[i]){
+ const use=document.createElement('button');use.type='button';use.textContent='Взять местный Ky '+fmt(localKy(p),4);use.onclick=()=>{kyValues[i]=localKy(p);update()};note.append(' ',use)
+ }
+ if(kyValues[i]!==p.ky){
+ const apply=document.createElement('button');apply.type='button';apply.textContent='Взять Ky '+fmt(p.ky,2)+' из справочника';
  apply.onclick=()=>{kyValues[i]=p.ky;update();queueSave()};note.append(' ',apply)
  }
  const need=card.querySelectorAll(':scope > label input')[4];
@@ -1783,6 +1954,10 @@ get('xlsxFile').onchange=async e=>{
  try{
   const values=await readReport(file);
   if(draft!==null)throw Error('Сначала завершите или отмените обводку.');
+   if(Object.keys(values.history).length){
+    if(!isShared)localStorage.setItem(journalKey,JSON.stringify({...journal,...values.history}));
+    Object.assign(journal,values.history)
+   }
    const previousCrops=selectedCrops.map(p=>p.id);  const before=captureForecast(),originalInputs=inputSnapshot();if(values.sc)setSc(values.sc);if(values.eco)setEco(values.eco);if('waterLimit' in values)get('farmLimit').value=values.waterLimit??'';
   values.forEach((row,i)=>{
    versions[i]++;delete fields[i].dataset.loading;
@@ -1794,7 +1969,7 @@ get('xlsxFile').onchange=async e=>{
   });
   update();
   comparison={cropIds:[previousCrops,selectedCrops.map(p=>p.id)],before,after:captureForecast(),inputs:[originalInputs,inputSnapshot()],time:Date.now()};showComparison();queueSave();
-  report.textContent='Импортировано из Excel. Сбор по двум полям — '+get('total').textContent+'. Границы сохранены.'+(fields.some(c=>c.querySelector('.xlNote button'))?' Площадь для расчёта отличается от контура. При изменении границ вернётся площадь карты.':'')
+  report.textContent='Импортировано из Excel. Сбор по двум полям — '+get('total').textContent+'. Границы сохранены.'+(fields.some((c,i)=>outlines[i].length&&+areaBox(i).value!==+measure(outlines[i]).ha.toFixed(4))?' Площадь для расчёта отличается от контура. При изменении границ вернётся площадь карты.':'')
  }catch(err){report.textContent='Импорт отменён. '+(err.constructor===Error?err.message:'Проверьте файл XLSX.')+' Исходные параметры сохранены.'}
  finally{button.disabled=false}
 };
@@ -3339,6 +3514,19 @@ dialog.kyForm{width:min(420px,94vw);padding:24px;color:var(--ink);border:0;borde
 .kyForm input{display:block;width:100%;margin-top:8px;font-size:18px}
 .kyForm button[type=submit]{background:#164b36;color:white}
 .kyForm h3{margin:0 0 16px}
+dialog.kyJournal{width:min(1140px,96vw);max-height:90dvh;box-sizing:border-box;overscroll-behavior:contain}
+.kyJournal::backdrop{background:#09251fc2}
+.kyJournal p,.kyJournal details{font-size:14px;line-height:1.5}
+.kyJournal form{display:block}
+.kyJournal .kyLine{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px;background:#f0f5ee;border-radius:16px;margin:12px 0;padding:16px;align-items:end}
+.kyJournal .kyLine label{display:block;font-size:13px;min-width:0}
+.kyJournal .kyLine input{box-sizing:border-box;min-width:0;padding:9px;background:white;color:#164b36}
+.kyJournal small{grid-column:1/-2;align-self:center;color:#164b36}
+.kyJournal .kyResult{padding:16px;background:#d8f78a;color:#164b36;font-weight:700;border-radius:14px;margin:16px 0}
+.kyJournal footer{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;margin-top:12px}
+.kyJournal button{font-size:14px;padding:10px;white-space:normal}
+@media(max-width:940px){.kyJournal .kyLine{grid-template-columns:repeat(2,minmax(0,1fr))}dialog.kyJournal{padding:14px}}
+
 </style><!--Google Inc.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
