@@ -2621,15 +2621,31 @@ intro.querySelector('button').onclick=()=>top.scrollIntoView({behavior:matchMedi
 const c=intro.querySelector('canvas'),g=c.getContext('2d');
 c.width=1500;c.height=1320;
 let yaw=.62,lean=.51,tx=yaw,ty=lean,frame=0;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+let time=2.6,progress=0,paused=reduced.matches;
+const clamp=t=>Math.max(0,Math.min(1,t));
+function smooth(t){t=clamp(t);return t*t*(3-2*t)}
 function draw(){
+const cycle=time%32,pass=Math.min(3,Math.floor(cycle/7.5)),dir=pass%2?-1:1;
+const phase=cycle-pass*7.5,travel=clamp(phase/6),turn=clamp((phase-6)/1.5)*Math.PI;
+const lane=1.0475,returning=cycle>28.5,back=smooth((cycle-28.5)/3.5);
+const X=-4.8+lane*(pass+.5)+(pass<3?.5*lane*(1-Math.cos(turn)):-3*lane*back);
+const Y=1.62+dir*(travel-.5)*5.35+(pass<3?dir*.52*Math.sin(turn):-.63*Math.sin(Math.PI*back));
+const angle=returning?Math.PI*(1+back):pass%2?Math.PI-turn:turn;
+const zoom=smooth(progress),tilt=lean+(.98-lean)*zoom;
+let vehicle=false;
+
 g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,750,660);
-const co=Math.cos(yaw),si=Math.sin(yaw);
-function pt(x,y,z=0){return [375+49*(co*x-si*y),337+49*((si*x+co*y)*lean-z)]}
+const co=Math.cos(yaw*(1-zoom)),si=Math.sin(yaw*(1-zoom));
+function pt(x,y,z=0){if(vehicle){const u=Math.cos(angle),v=Math.sin(angle);[x,y]=[X+x*u+y*v,Y-x*v+y*u]}
+return [375+49*(co*x-si*y),337+49*((si*x+co*y)*tilt-z*(1-.82*zoom))]}
 function poly(color,...points){g.beginPath();for(const p of points)g.lineTo(...pt(...p));g.closePath();g.fillStyle=color;g.fill()}
 function tile(x,y,z,w,h,color){poly(color,[x,y,z],[x+w,y,z],[x+w,y+h,z],[x,y+h,z])}
 function box(x,y,z,w,d,h,a,b,f){
-poly(b,[x+w,y,z],[x+w,y+d,z],[x+w,y+d,z+h],[x+w,y,z+h]);
-poly(f,[x,y+d,z],[x+w,y+d,z],[x+w,y+d,z+h],[x,y+d,z+h]);
+const right=vehicle&&Math.sin(yaw*(1-zoom)-angle)<0?x:x+w;
+const front=vehicle&&Math.cos(yaw*(1-zoom)-angle)<0?y:y+d;
+poly(b,[right,y,z],[right,y+d,z],[right,y+d,z+h],[right,y,z+h]);
+poly(f,[x,front,z],[x+w,front,z],[x+w,front,z+h],[x,front,z+h]);
 tile(x,y,z+h,w,d,a)}
 function dot(x,y,z,r,col){g.fillStyle=col;g.beginPath();g.arc(...pt(x,y,z),49*r,0,7);g.fill()}
 g.save();g.shadowColor='#26432b66';g.shadowBlur=80;g.shadowOffsetY=48;tile(-4.8,-4.8,-1,9.6,9.6,'#543728');g.restore();
@@ -2656,25 +2672,96 @@ for(let f=0;f<2;f++){
 let x=f?.61:-4.8;tile(x,-1.5,.01,4.19,6.27,f?'#674522':'#bd812d');
 for(let i=0;i<32;i++){
 let y=-1.5+i*.195;
-box(x,y,.02,4.19,.145,.12,f?'#699d34':'#f3b73e','#77522a',f?'#325a27':'#c28626');
+if(!f)tile(x,y,.02,4.19,.15,'#dca052');
+else box(x,y,.02,4.19,.145,.12,f?'#699d34':'#f3b73e','#77522a',f?'#325a27':'#c28626');
 for(let j=0;j<39;j++){
 let u=x+j*.106,v=y+rand()*.07,h=.18+rand()*.17;
 if(f){dot(u,v,h-.08,.085,['#539335','#7fb93b','#adce48'][j%3]);if(j%3===0)dot(u,v,h,.043,'#ffcb36')}
-else poly(rand()>.5?'#ffde68':'#ffbf35',[u,v,.13],[u+.11,v,.13],[u+.14,v,h],[u+.05,v,h+.04])
+else {
+ const band=Math.floor((u-x)/lane),color=rand()>.5?'#ffde68':'#ffbf35';
+ const cut=band<pass||band===pass&&(travel===1||dir*(v-Y)<.52);
+ const growth=cut?smooth((cycle-28.5)/3.5):1;
+ const base=.035+growth*.095,tip=.055+growth*(h-.055);
+ poly(color,[u,v,base],[u+.11,v,base],[u+.14,v,tip],[u+.05,v,tip+.04*growth])
+}
 }}}
-let y=1.18;
-box(-.3,y,.18,.6,1.07,.3,'#e9582c','#a32f17','#c03c18');
-box(-.24,y,.48,.48,.52,.45,'#b3dfe2','#26443d','#58818a');box(-.33,y-.06,.93,.66,.65,.09,'#fff6d4','#cec8a4','#f4e3b1');
-for(let j of [0,1]){dot(.31,y+.21+j*.68,.22,.25-j*.07,'#202e28');dot(.33,y+.21+j*.68,.22,.12-j*.04,'#e1c17d')}
+vehicle=true;
+tile(-.33,-.43,.04,.86,1.14,'#78552288');
+function wheel(side,j){
+ const y=j?.29:-.27,r=j?.145:.214,x=side*.31;
+ dot(x,y,r+.045,r,'#18291f');dot(x,y,r+.045,r*.61,'#455047');
+ dot(x,y,r+.045,r*.42,'#ffb73b');
+ const spin=time*5;
+ dot(x,y+Math.sin(spin)*r*.29,r+.045+Math.cos(spin)*r*.29,.029,'#643b22')
 }
-draw();
-function move(){frame=0;yaw+=(tx-yaw)*.12;lean+=(ty-lean)*.12;draw();if(Math.abs(tx-yaw)+Math.abs(ty-lean)>.001)frame=requestAnimationFrame(move)}
-if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
-c.onpointermove=e=>{tx=.62+.35*(e.offsetX/c.clientWidth-.5);ty=.51+.19*(e.offsetY/c.clientHeight-.5);if(!frame)move()};
-c.onpointerleave=()=>{tx=.62;ty=.51;if(!frame)move()}
+const near=Math.sin(yaw*(1-zoom)-angle)>0?1:-1;
+for(let j of [0,1])wheel(-near,j);
+box(-.29,-.46,.21,.58,.88,.25,'#fe6736','#9d2c18','#c03c18');
+box(-.24,-.43,.46,.48,.46,.43,'#b3dfe2','#26443d','#58818a');
+box(-.32,-.49,.89,.64,.59,.08,'#fff6d4','#cec8a4','#f4e3b1');
+box(-.18,.24,.46,.064,.06,.27,'#394842','#18291f','#304038');
+for(let j of [0,1])wheel(near,j);
+box(-.52,.46,.12,1.04,.16,.13,'#ff6530','#942912','#ab3217');
+for(let j=-5;j<=5;j++)box(j*.095,.61,.09,.04,.10+.035*Math.sin(time*23+j),.06,'#f9da87','#775728','#ab8437');
 }
+const toggle=document.createElement('button');
+toggle.type='button';toggle.className='farmPause';intro.append(toggle);
+function label(){
+ toggle.hidden=reduced.matches;
+ toggle.textContent=paused?'▶':'Ⅱ';
+ toggle.title=paused?'Продолжить уборку':'Приостановить уборку';
+ toggle.setAttribute('aria-label',toggle.title)
 }
-
+let last=0;
+function wake(){if(!frame&&!document.hidden)frame=requestAnimationFrame(run)}
+function run(now){
+ frame=0;
+ if(document.hidden||progress>=1){last=0;return}
+ if(last&&now-last<32){wake();return}
+ if(last&&!paused)time+=Math.min(.08,(now-last)/1000);
+ last=now;yaw+=(tx-yaw)*.21;lean+=(ty-lean)*.21;
+ draw();
+ if(!paused||Math.abs(tx-yaw)+Math.abs(ty-lean)>.002)wake();
+ else last=0
+}
+toggle.onclick=()=>{paused=!paused;label();last=0;wake()};
+const pitch=intro.querySelector('.pitch'),logo=intro.querySelector('.brand');
+let height,cx,cy,scale,endX,endY;
+function measure(){
+ height=Math.max(1,intro.offsetHeight-1);
+ const dest=mapBox.getBoundingClientRect();
+ cx=c.offsetLeft+c.offsetWidth/2;cy=c.offsetTop+c.offsetHeight/2;
+ scale=Math.max(2.6,innerWidth/c.offsetWidth*1.65,innerHeight/c.offsetHeight*1.65);
+ endX=dest.width?dest.left+dest.width/2:innerWidth/2;
+ endY=dest.height?Math.min(innerHeight*.62,dest.top+scrollY-height+dest.height/2):innerHeight/2;
+ follow()
+}
+function follow(){
+ const p=reduced.matches?0:clamp(scrollY/height);
+ if(progress===1&&p===1)return;
+ progress=p;
+ const t=smooth(p),fade=1-smooth((p-.52)/.46);
+ intro.style.visibility=p>=1?'hidden':'';
+ intro.style.pointerEvents=p>.25?'none':'';
+ intro.style.opacity=fade;
+ intro.style.transform=p>0&&p<1?'translateY('+scrollY+'px)':'';
+ pitch.style.opacity=logo.style.opacity=toggle.style.opacity=1-smooth(p/.32);
+ const k=1+(scale-1)*t*t;
+ // Centre the camera on the crop rows instead of the road.
+ const focusX=c.offsetWidth*.105*k*t,focusY=c.offsetHeight*.085*k*t;
+ c.style.transform=p?'translate('+((t*(endX-cx)+focusX))+'px,'+((t*(endY-cy)-focusY))+'px) scale('+k+')':'';
+ wake()
+}
+c.onpointermove=e=>{if(paused||progress>.1||e.pointerType==='touch')return;
+ tx=.62+.35*(e.offsetX/c.clientWidth-.5);ty=.51+.19*(e.offsetY/c.clientHeight-.5);wake()};
+c.onpointerleave=()=>{tx=.62;ty=.51;wake()};
+document.addEventListener('visibilitychange',()=>{last=0;wake()});
+reduced.addEventListener('change',()=>{paused=reduced.matches;label();follow()});
+window.addEventListener('scroll',follow,{passive:true});
+window.addEventListener('resize',measure);
+new ResizeObserver(measure).observe(intro);
+label();draw();measure()
+}
 
  new ResizeObserver(()=>{if(mapBox.clientWidth)map.invalidateSize({pan:false})}).observe(mapBox)
 })();
@@ -2856,6 +2943,11 @@ dialog details{padding:15px 0}dialog summary{margin-bottom:16px}
 @media print{#farmIntro{display:none}}
 
 
+#farmIntro{position:relative;z-index:1100;overflow:clip}
+#farmIntro .farmPause{position:absolute;top:24px;right:4%;border:1px solid #164b3622;background:#ffffffa8;color:#164b36;width:44px;height:44px;border-radius:50%;padding:0;font:700 17px system-ui}
+#farmIntro .farmPause:hover{background:#d8f78a}
+@media(max-width:800px){#farmIntro .farmPause{top:14px}}
+#farmIntro ~ .shell{min-height:calc(100dvh - 60px)}
 </style><!--Google Inc.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
