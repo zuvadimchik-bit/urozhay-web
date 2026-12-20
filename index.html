@@ -742,7 +742,7 @@ button:disabled{opacity:.45;cursor:default}input:read-only{color:#00634a;font-we
 #compare .group th{background:#edf4e5;color:#16473c}
 #compare .up{color:#006e45;font-weight:700}
 #compare .down{color:#a53618;font-weight:700}
-#compare tr:last-child{background:#113f35;color:white;font-weight:bold}
+#compare tr:last-child{background:#164b36;color:white;font-weight:bold}
 #compare tr:last-child td{color:white}
 @media(max-width:600px){#compare{padding:10px}#compare table{font-size:12px}#compare td,#compare th{padding:8px 3px}}
 </style>
@@ -788,7 +788,7 @@ button:disabled{opacity:.45;cursor:default}input:read-only{color:#00634a;font-we
 #scLimits label{display:block;font-size:14px}#scLimits input{display:block;width:100%;box-sizing:border-box;margin-top:5px}
 #scenarios table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
 #scenarios td,#scenarios th{padding:10px 5px;text-align:right;white-space:nowrap;border-bottom:1px solid #dae5df}
-#scenarios th:first-child{text-align:left}#scenarios thead{background:#113f35;color:white}
+#scenarios th:first-child{text-align:left}#scenarios thead{background:#164b36;color:white}
 #scenarios tbody tr:first-child{background:#e2f2e8;font-weight:700}
 #scenarios .scroll{overflow:auto;margin:10px 0}
 </style>
@@ -848,9 +848,9 @@ function renderEco(){
 }
 function ecoPage(state){
  const page=document.createElement('canvas');page.width=1654;page.height=2339;
- const q=page.getContext('2d'),green='#113f35',results=[0,1].map(i=>irrigation(state,i));
+ const q=page.getContext('2d'),green='#164b36',results=[0,1].map(i=>irrigation(state,i));
  function rect(y,h,color){q.fillStyle=color;q.fillRect(85,y,1484,h)}
- function text(t,x,y,size=34,color=green,bold=false,right=false,w=1480){q.font=(bold?'bold ':'')+size+'px Arial';q.fillStyle=color;q.textAlign=right?'right':'left';q.fillText(t,x,y,w)}
+ function text(t,x,y,size=34,color=green,bold=false,right=false,w=1480){q.font=(bold?'bold ':'')+size+'px Manrope, Arial';q.fillStyle=color;q.textAlign=right?'right':'left';q.fillText(t,x,y,w)}
  q.fillStyle='white';q.fillRect(0,0,1654,2339);
  text('ЭКОНОМИКА   /   СЦЕНАРИЙ ОТНОСИТЕЛЬНО ТЕКУЩЕГО ПРОГНОЗА',85,115,31,green,true);
  text('Дополнительный полив',85,221,76,green,true);
@@ -877,7 +877,7 @@ function ecoSheet(files,state,ns,rel,cell){
  function row(n,body){rows.push('<row r="'+n+'" ht="23" customHeight="1">'+body+'</row>')}
  function title(n,t,s=1){row(n,cell('A'+n,t,s));merges.push('<mergeCell ref="A'+n+':C'+n+'"/>')}
  title(1,'Дополнительный полив   /   Экономика по двум полям');
- title(2,'Меняйте голубые ячейки. Начальные цены и нормы условны. Укажите полную подачу воды до потерь.',5);
+ title(2,'Меняйте салатовые ячейки. Начальные цены и нормы условны. Укажите полную подачу воды до потерь.',5);
  row(3,cell('A3','Сценарий',1)+cell('B3','Озимая пшеница',1)+cell('C3','Подсолнечник',1));
  ecoLabels.forEach((t,j)=>row(4+j,cell('A'+(4+j),t,5)+['B','C'].map((k,i)=>cell(k+(4+j),state.eco[i][j],2)).join('')));
  title(9,'Затраты и результат относительно листа «Прогноз»');
@@ -1290,10 +1290,10 @@ function diffRows(c){
 }
 function changePage(c){
  const page=document.createElement('canvas');page.width=2339;page.height=1654;
- const q=page.getContext('2d'),green='#113f35';
+ const q=page.getContext('2d'),green='#164b36';
  function box(y,h,color){q.fillStyle=color;q.fillRect(115,y,2109,h)}
  function text(s,x,y,size=40,color=green,bold=false,right=false,w=2100){
- q.fillStyle=color;q.font=(bold?'bold ':'')+size+'px Arial';q.textAlign=right?'right':'left';q.fillText(s,x,y,w)}
+ q.fillStyle=color;q.font=(bold?'bold ':'')+size+'px Manrope, Arial';q.textAlign=right?'right':'left';q.fillText(s,x,y,w)}
  q.fillStyle='white';q.fillRect(0,0,page.width,page.height);
  text('ПРОГНОЗ УРОЖАЯ    /    СРАВНЕНИЕ',115,123,33,green,true);
  text('Импорт Excel   '+new Date(c.time).toLocaleString('ru-RU'),2224,123,33,green,false,true);
@@ -1314,6 +1314,34 @@ function changePage(c){
  text('Прочерк означает, что данных нет или исходное значение для расчёта процента равно нулю.',115,1520,34);
  return page
 }
+function brandPage(src,i,total){
+ const out=document.createElement('canvas'),w=out.width=src.width,h=out.height=src.height,g=out.getContext('2d');
+ g.fillStyle='#f4f6f1';g.fillRect(0,0,w,h);
+ g.fillStyle='#164b36';g.fillRect(0,0,w,112);
+ g.fillStyle='#d8f78a';g.beginPath();g.arc(104,48,18,0,Math.PI*2);g.fill();
+ g.strokeStyle='#d8f78a';g.lineWidth=5;
+ for(let j=0;j<3;j++){g.beginPath();g.moveTo(62,68+j*9);g.quadraticCurveTo(85,50+j*9,137,77+j*9);g.stroke()}
+ g.fillStyle='white';g.font='800 44px Manrope,Arial';g.fillText('Агропрогноз',164,73);
+ g.fillStyle='#d8f78a';g.textAlign='right';g.font='700 32px Manrope,Arial';g.fillText('ОТЧЁТ     /     '+String(i+1).padStart(2,'0')+'   из   '+total,w-68,68);
+ const k=(h-155)/h,x=w*(1-k)/2;
+ g.save();g.beginPath();g.roundRect(x,135,w*k,h*k,30);g.clip();g.drawImage(src,x,135,w*k,h*k);g.restore();
+ return out
+}
+function brandSheets(files){
+ const key='xl/styles.xml';
+ let css=files[key],n=+css.match(/<cellXfs count="(\d+)"/)[1];
+ css=css.replace('<fonts count="4">','<fonts count="5">').replace('</fonts>','<font><b/><sz val="15"/><color rgb="FFD8F78A"/><name val="Aptos Display"/></font></fonts>');
+ css=css.replace('<cellXfs count="'+n+'">','<cellXfs count="'+(n+1)+'">').replace('</cellXfs>','<xf xfId="0" fontId="4" fillId="2" borderId="0" numFmtId="0" applyFont="1" applyFill="1" applyAlignment="1"><alignment horizontal="left" indent="1" vertical="center" shrinkToFit="1"/></xf></cellXfs>');
+ files[key]=css;
+ for(const path in files)if(/^xl\/worksheets\/sheet\d+\.xml$/.test(path)){
+ const id=+path.match(/(\d+)\.xml/)[1];
+ files[path]=files[path].replace('<sheetPr>','<sheetPr><tabColor rgb="'+(id===1?'FF164B36':id<8?'FF75994B':'FFD19A38')+'"/>')
+ .replace(/<row r="1"[^>]*>/,'<row r="1" ht="36" customHeight="1">')
+ .replace(/<c r="A1" s="1"/,'<c r="A1" s="'+n+'"')
+ .replace('</worksheet>',x=>x);
+ }
+}
+
 function makePDF(canvas,comparison,state){
  const pages=comparison?[canvas,changePage(comparison),diagramPage(comparison)]:[canvas];
  if(comparison&&impacts(comparison)){const data=impacts(comparison);pages.push(impactPage(data),...data.filter(f=>f.rows).map(barsPage),advicePage(data,comparison))}
@@ -1324,7 +1352,7 @@ function makePDF(canvas,comparison,state){
  add('%PDF-1.4\n');
  obj(1,'<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
  obj(2,'<< /Type /Pages /Count '+pages.length+' /Kids ['+pages.map((_,i)=>(3+i*3)+' 0 R').join(' ')+'] >>\nendobj\n');
- pages.forEach((c,i)=>{
+ pages.forEach((c,i)=>{c=brandPage(c,i,pages.length);
  const size=(i===1&&comparison)||i===pages.length-2?'841.89 595.28':'595.28 841.89',n=3+3*i;
  const bytes=Uint8Array.from(atob(c.toDataURL('image/jpeg',.965).split(',')[1]),ch=>ch.charCodeAt(0));
  obj(n,'<< /Type /Page /Parent 2 0 R /MediaBox [0 0 '+size+'] /Resources << /XObject << /PageImage '+(n+1)+' 0 R >> >> /Contents '+(n+2)+' 0 R >>\nendobj\n');
@@ -1342,7 +1370,7 @@ async function reportMap(row,i){
  const c=document.createElement('canvas');c.width=730;c.height=460;
  const ctx=c.getContext('2d'),pts=row.points.length?row.points:row.pin?[row.pin]:[];
  ctx.fillStyle='#eef2ed';ctx.fillRect(0,0,730,460);
- if(!pts.length){ctx.fillStyle='#416358';ctx.font='30px Arial';ctx.fillText('Участок на карте не выбран',145,240);return {c}}
+ if(!pts.length){ctx.fillStyle='#416358';ctx.font='30px Manrope, Arial';ctx.fillText('Участок на карте не выбран',145,240);return {c}}
  const bounds=L.latLngBounds(pts),ll=bounds.getCenter();
  let z=pts.length===1?15:19;
  const project=p=>L.CRS.EPSG3857.latLngToPoint(p,z);
@@ -1369,12 +1397,12 @@ async function reportMap(row,i){
  const color=i?'#ffb72e':'#27edab';
  ctx.beginPath();pts.forEach((p,j)=>{const a=project(p).subtract(origin);if(pts.length===1)ctx.arc(a.x,a.y,10,0,Math.PI*2);else if(j)ctx.lineTo(a.x,a.y);else ctx.moveTo(a.x,a.y)});
  ctx.closePath();ctx.fillStyle=color+'44';ctx.fill();ctx.lineJoin='round';ctx.lineWidth=11;ctx.strokeStyle='#102e24';ctx.stroke();ctx.lineWidth=6;ctx.strokeStyle=color;ctx.stroke();
- ctx.fillStyle='#102e24';ctx.fillRect(0,415,730,45);ctx.fillStyle='#fff';ctx.font='23px Arial';
+ ctx.fillStyle='#102e24';ctx.fillRect(0,415,730,45);ctx.fillStyle='#fff';ctx.font='23px Manrope, Arial';
  ctx.fillText((hasPhoto?'Снимок':hasSatellite?'Спутник':'Схема')+(pts.length===1?' · без контура':'')+'    ↑ С',15,446);
  const mpp=156543.03392*Math.cos(ll.lat*Math.PI/180)/2**z;
  ctx.fillRect(430,438,100,4);ctx.fillText(fmt(100*mpp,0)+' м',545,447);
  if(hasSatellite){
-  ctx.fillStyle='#102e24e0';ctx.fillRect(0,0,730,31);ctx.fillStyle='#fff';ctx.font='19px Arial';ctx.fillText('© '+credits,10,22,710)
+  ctx.fillStyle='#102e24e0';ctx.fillRect(0,0,730,31);ctx.fillStyle='#fff';ctx.font='19px Manrope, Arial';ctx.fillText('© '+credits,10,22,710)
  }
  return {c,missing:!hasPhoto&&!hasSatellite&&map.hasLayer(satellite)}
 }
@@ -1388,10 +1416,10 @@ get('downloadPDF').onclick=async()=>{
  try{
  const maps=await Promise.all(state.rows.map(reportMap)),forecast=projection(state),now=new Date();
  const c=document.createElement('canvas');c.width=1654;c.height=2339;
- const ctx=c.getContext('2d'),green='#113f35',muted='#426358';
+ const ctx=c.getContext('2d'),green='#164b36',muted='#426358';
  function rect(x,y,w,h,col){ctx.fillStyle=col;ctx.fillRect(x,y,w,h)}
  function txt(t,x,y,size=31,col=green,bold=false,right=false,width=1500){
- ctx.fillStyle=col;ctx.font=(bold?'bold ':'')+size+'px Arial';ctx.textAlign=right?'right':'left';ctx.fillText(t,x,y,width)}
+ ctx.fillStyle=col;ctx.font=(bold?'bold ':'')+size+'px Manrope, Arial';ctx.textAlign=right?'right':'left';ctx.fillText(t,x,y,width)}
  rect(0,0,1654,2339,'white');
  txt('РСХБ ИНТЕХ     /     РАСЧЁТ ПО ДВУМ ПОЛЯМ',80,106,28,muted,true);
  txt(now.toLocaleDateString('ru-RU'),1574,106,30,muted,false,true);
@@ -1404,7 +1432,7 @@ get('downloadPDF').onclick=async()=>{
  txt('0'+(i+1)+'    '+f.crop,x,339,41,green,true);
  ctx.drawImage(maps[i].c,x,375);
  txt(row.pin?fmt(row.pin.lat,5)+'°   /   '+fmt(row.pin.lng,5)+'°':'Площадь введена вручную',x,880,29,muted);
- rect(x,913,730,130,i?'#fff3d9':'#e5f4eb');
+ rect(x,913,730,130,i?'#fff0cd':'#e4f0e7');
  txt(fmt(f.harvestT)+' т',x+20,994,52,green,true,false,394);
  txt(fmt(f.yieldTPerHa,2)+' т/га',x+705,992,36,green,true,true,290);
  const archive=row.status.startsWith('Загружено'),lines=row.status.split('\n');
@@ -1462,8 +1490,8 @@ function excelReport(state){
  function band(n,title,s=1){row(n,cell('A'+n,title,s),28);merges.push('<mergeCell ref="A'+n+':C'+n+'"/>')}
  const pair=(n,title,fn)=>row(n,cell('A'+n,title,5)+['B','C'].map((col,i)=>cell(col+n,...fn(col,i))).join(''));
  const val=state.rows.map(r=>r.values.slice(-7).map(Number));
- band(1,'Прогноз урожая   /   '+new Date().toLocaleDateString('ru-RU'));
- band(2,'Меняйте голубые ячейки. Доли вводите в процентах, например 5 для прибавки 5%.',5);
+ band(1,'Агропрогноз     /     Прогноз урожая   /   '+new Date().toLocaleDateString('ru-RU'));
+ band(2,'Меняйте салатовые ячейки. Доли вводите в процентах, например 5 для прибавки 5%.',5);
  pair(3,'Показатель',(k,i)=>[pred.fields[i].crop,1]);
  pair(4,'Сбор с поля, т',(k,i)=>[pred.fields[i].harvestT,3,k+'9*'+k+'5']);
  pair(5,'Урожайность, т/га',(k,i)=>[pred.fields[i].yieldTPerHa,3,k+'10*(1+'+k+'14/100)*(1-'+k+'16*'+k+'19)']);
@@ -1487,7 +1515,7 @@ function excelReport(state){
  band(33,'Методика ФАО, таблица 12   •   fao.org/4/x5647e/x5647e0e.htm',5);
  const rules=['9 9 0.0001 1000000','10 10 0 30','11 11 0 2000','12 12 0 5000','13 13 1 5000','14 14 -100 100','15 15 0 5000','16 16 0 1'].map(str=>{let [a,b,min,max]=str.split(' ');return '<dataValidation type="decimal" operator="between" showErrorMessage="1" error="Допустимый диапазон от '+min+' до '+max+'" sqref="B'+a+':C'+b+'"><formula1>'+min+'</formula1><formula2>'+max+'</formula2></dataValidation>'});
  const sheet='<worksheet xmlns="'+ns+'"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="3" topLeftCell="A4" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="40" customWidth="1"/><col min="2" max="3" width="26" customWidth="1"/></cols><sheetData>'+rows.join('')+'</sheetData><mergeCells count="'+merges.length+'">'+merges.join('')+'</mergeCells><dataValidations count="8">'+rules.join('')+'</dataValidations><pageMargins left="0.35" right="0.35" top="0.45" bottom="0.45" header="0.2" footer="0.2"/><pageSetup paperSize="9" fitToWidth="1" fitToHeight="1"/></worksheet>';
- const styles='<styleSheet xmlns="'+ns+'"><numFmts count="6"><numFmt numFmtId="164" formatCode="#,##0.0000"/><numFmt numFmtId="165" formatCode="#,##0.000"/><numFmt numFmtId="166" formatCode="#,##0.0"/><numFmt numFmtId="167" formatCode="+#,##0.000;-#,##0.000;0.000"/><numFmt numFmtId="168" formatCode="+#,##0.0;-#,##0.0;0.0"/><numFmt numFmtId="169" formatCode="+0.00%;-0.00%;0.00%"/></numFmts><fonts count="4">'+['23443A','FFFFFF','115AAB','10533E'].map((color,j)=>'<font>'+(j%2?'<b/>':'')+'<sz val="11"/><color rgb="FF'+color+'"/><name val="Calibri"/></font>').join('')+'</fonts><fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'+['104638','E3F2FF','DCF2DF','F2F6F4'].map(c=>'<fill><patternFill patternType="solid"><fgColor rgb="FF'+c+'"/><bgColor indexed="64"/></patternFill></fill>').join('')+'</fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="12">'+[[0,0,0],[1,2,0],[2,3,4],[3,4,4],[2,3,164],[0,5,0],[3,4,10],[0,5,165],[0,5,166],[3,4,167],[3,4,168],[3,4,169]].map(([f,b,n])=>'<xf xfId="0" fontId="'+f+'" fillId="'+b+'" borderId="0" numFmtId="'+n+'" applyFont="1" applyFill="1" applyNumberFormat="1" applyAlignment="1"><alignment vertical="center" shrinkToFit="1"/></xf>').join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+ const styles='<styleSheet xmlns="'+ns+'"><numFmts count="6"><numFmt numFmtId="164" formatCode="#,##0.0000"/><numFmt numFmtId="165" formatCode="#,##0.000"/><numFmt numFmtId="166" formatCode="#,##0.0"/><numFmt numFmtId="167" formatCode="+#,##0.000;-#,##0.000;0.000"/><numFmt numFmtId="168" formatCode="+#,##0.0;-#,##0.0;0.0"/><numFmt numFmtId="169" formatCode="+0.00%;-0.00%;0.00%"/></numFmts><fonts count="4">'+['172E24','FFFFFF','164B36','164B36'].map((color,j)=>'<font>'+(j%2?'<b/>':'')+'<sz val="11"/><color rgb="FF'+color+'"/><name val="Aptos"/></font>').join('')+'</fonts><fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'+['164B36','D8F78A','E4F0E7','F4F6F1'].map(c=>'<fill><patternFill patternType="solid"><fgColor rgb="FF'+c+'"/><bgColor indexed="64"/></patternFill></fill>').join('')+'</fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="12">'+[[0,0,0],[1,2,0],[2,3,4],[3,4,4],[2,3,164],[0,5,0],[3,4,10],[0,5,165],[0,5,166],[3,4,167],[3,4,168],[3,4,169]].map(([f,b,n])=>'<xf xfId="0" fontId="'+f+'" fillId="'+b+'" borderId="0" numFmtId="'+n+'" applyFont="1" applyFill="1" applyNumberFormat="1" applyAlignment="1"><alignment vertical="center" shrinkToFit="1"/></xf>').join('')+'</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
  const links=items=>'<Relationships xmlns="'+pkg+'">'+items.map(([t,path],i)=>'<Relationship Id="rId'+(i+1)+'" Type="'+rel+'/'+t+'" Target="'+path+'"/>').join('')+'</Relationships>';
  const files={'[Content_Types].xml':'<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>'+[['workbook','sheet.main'],['worksheets/sheet1','worksheet'],['styles','styles']].map(([p,t])=>'<Override PartName="/xl/'+p+'.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.'+t+'+xml"/>').join('')+'</Types>','_rels/.rels':links([['officeDocument','xl/workbook.xml']]),'xl/workbook.xml':'<workbook xmlns="'+ns+'" xmlns:r="'+rel+'"><sheets><sheet name="Прогноз" sheetId="1" r:id="rId1"/></sheets><calcPr calcId="191029" calcMode="auto" fullCalcOnLoad="1"/></workbook>','xl/_rels/workbook.xml.rels':links([['worksheet','worksheets/sheet1.xml'],['styles','styles.xml']]),'xl/styles.xml':styles,'xl/worksheets/sheet1.xml':sheet}
  if(state.comparison){
@@ -1514,14 +1542,14 @@ function excelReport(state){
  if(state.comparison)addWorkbookPlots(files,state.comparison,ns,rel,links,cell);
  if(state.comparison&&impacts(state.comparison))impactSheet(files,impacts(state.comparison),ns,links,cell);
  if(state.comparison&&impacts(state.comparison))addImpactCharts(files,impacts(state.comparison),ns,rel,links,cell,state.comparison);
- ecoSheet(files,state,ns,rel,cell);optimalSheet(files,state,ns,rel,cell);planSheet(files,state,ns,rel,cell);scenariosSheet(files,state,ns,rel,cell);scWorkbook(files,state,ns,rel,cell,links);return excelZip(files)
+ ecoSheet(files,state,ns,rel,cell);optimalSheet(files,state,ns,rel,cell);planSheet(files,state,ns,rel,cell);scenariosSheet(files,state,ns,rel,cell);scWorkbook(files,state,ns,rel,cell,links);brandSheets(files);return excelZip(files)
 
 }
 get('excel').onclick=()=>{
  const state=snapshot();
  if(!validSc(state.sc)||!get("farmLimit").validity.valid||!validEco(state.eco)){report.textContent="Проверьте параметры дополнительного полива.";return}
  if(state.draft!==null||state.rows.some(r=>r.pending)||fields.some(f=>[...f.querySelectorAll(':scope > label input')].some(x=>!x.validity.valid))){report.textContent='Завершите обводку, дождитесь загрузки и проверьте параметры.';return}
- const a=document.createElement('a');a.href=URL.createObjectURL(excelReport(state));a.download='urozhay-'+new Date().toISOString().slice(0,10)+'.xlsx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);report.textContent='Excel готов. Меняйте голубые ячейки на листах «Прогноз», «Полив», «Лимит» и «Сценарии».'
+ const a=document.createElement('a');a.href=URL.createObjectURL(excelReport(state));a.download='urozhay-'+new Date().toISOString().slice(0,10)+'.xlsx';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000);report.textContent='Excel готов. Меняйте салатовые ячейки на листах «Прогноз», «Полив», «Лимит» и «Сценарии».'
 };
 async function readReport(file){
  const fail=msg=>{throw new Error(msg||'Выберите отчёт XLSX, созданный этим калькулятором.')};
@@ -1691,13 +1719,13 @@ function changeLabels(c,j){
 
 function plotComparison(c,j){
  const canvas=document.createElement('canvas');canvas.width=1440;canvas.height=850;
- const q=canvas.getContext('2d'),ink='#113f35',palette=['#D78A22','#086755'];
+ const q=canvas.getContext('2d'),ink='#164b36',palette=['#D78A22','#086755'];
  const values=[c.before[j],c.after[j],c.before[j+2],c.after[j+2]];
  const max=Math.max(...values,0)||1,base=10**Math.floor(Math.log10(max/4)),step=[1,1.5,2,2.5,3,4,5,6,8,10].find(v=>v*base*4>=max)*base;
  function rect(x,y,w,h,t){q.fillStyle=t;q.fillRect(x,y,w,h)}
  function label(s,x,y,size,align='left',bold=false,width=1200){
- q.fillStyle=ink;q.textAlign=align;q.font=(bold?'bold ':'')+size+'px Arial';q.fillText(s,x,y,width)}
- rect(0,0,1440,850,'#F5F8F5');
+ q.fillStyle=ink;q.textAlign=align;q.font=(bold?'bold ':'')+size+'px Manrope, Arial';q.fillText(s,x,y,width)}
+ rect(0,0,1440,850,'#F4F6F1');
  const title=j?'Сбор, т':'Урожайность, т/га';
  canvas.setAttribute('role','img');canvas.setAttribute('aria-label',title+'. До и после импорта по каждому полю. Значения приведены в таблице.');
  label(title,48,88,56,'left',true);
@@ -1713,16 +1741,16 @@ function plotComparison(c,j){
  });
  label('1 · Озимая пшеница',504,755,41,'center',true);
  label('2 · Подсолнечник',1089,755,41,'center',true);
- [0,1].forEach(i=>{const d=chartDelta(c,2*i+j);q.fillStyle='#'+d.color;q.font='bold 54px Arial';q.textAlign='center';q.fillText(d.text,504+585*i,822,520);canvas.setAttribute('aria-label',canvas.getAttribute('aria-label')+' Поле '+(i+1)+' — '+d.text+'.')});
+ [0,1].forEach(i=>{const d=chartDelta(c,2*i+j);q.fillStyle='#'+d.color;q.font='bold 54px Manrope, Arial';q.textAlign='center';q.fillText(d.text,504+585*i,822,520);canvas.setAttribute('aria-label',canvas.getAttribute('aria-label')+' Поле '+(i+1)+' — '+d.text+'.')});
  return canvas
 }
 function diagramPage(c){
  const page=document.createElement('canvas');page.width=1654;page.height=2339;
- const q=page.getContext('2d');q.fillStyle='white';q.fillRect(0,0,1654,2339);q.fillStyle='#113f35';
- q.font='bold 34px Arial';q.fillText('ПРОГНОЗ УРОЖАЯ     /     ИМПОРТ EXCEL     '+new Date(c.time).toLocaleString('ru-RU'),107,128);
- q.font='bold 74px Arial';q.fillText('Два поля до и после импорта',107,256);
+ const q=page.getContext('2d');q.fillStyle='white';q.fillRect(0,0,1654,2339);q.fillStyle='#164b36';
+ q.font='bold 34px Manrope, Arial';q.fillText('ПРОГНОЗ УРОЖАЯ     /     ИМПОРТ EXCEL     '+new Date(c.time).toLocaleString('ru-RU'),107,128);
+ q.font='bold 74px Manrope, Arial';q.fillText('Два поля до и после импорта',107,256);
  [0,1].forEach(i=>q.drawImage(plotComparison(c,i),107,342+925*i));
- q.font='31px Arial';q.fillText('Процент рассчитан от значения до импорта. Прочерк — нет данных или база равна нулю.',107,2225);
+ q.font='31px Manrope, Arial';q.fillText('Процент рассчитан от значения до импорта. Прочерк — нет данных или база равна нулю.',107,2225);
  return page
 }
 function addWorkbookPlots(files,c,ns,rel,links,cell){
@@ -1839,10 +1867,10 @@ function renderImpacts(c){
 }
 function impactPage(data){
  const page=document.createElement('canvas');page.width=1654;page.height=2339;
- const q=page.getContext('2d'),green='#113f35';
+ const q=page.getContext('2d'),green='#164b36';
  function rect(x,y,w,h,color){q.fillStyle=color;q.fillRect(x,y,w,h)}
  function text(t,x,y,size=32,color=green,bold=false,right=false,w=1480){
- q.font=(bold?'bold ':'')+size+'px Arial';q.fillStyle=color;q.textAlign=right?'right':'left';q.fillText(t,x,y,w)}
+ q.font=(bold?'bold ':'')+size+'px Manrope, Arial';q.fillStyle=color;q.textAlign=right?'right':'left';q.fillText(t,x,y,w)}
  rect(0,0,1654,2339,'white');text('Влияние параметров на прогноз',85,145,72,green,true);
  text('Самый большой вклад по модулю выделен отдельно в каждом столбце.',85,211,36);
  const xs=[110,780,986,1290,1540],widths=[465,180,180,270,220];
@@ -1919,9 +1947,9 @@ function impactBars(field,key){
  const labels=['Площадь','Базовая урожайность','Запас влаги','Эффективные осадки','Потребность в воде','Поправка сорта','Полив','Коэффициент Ky'];
  const max=Math.max(...field.rows.map(r=>Math.abs(r[key])))||1,zero=755;
  function text(t,x,y,size,color=ink,align='left',bold=false,width=1200){
- g.fillStyle=color;g.textAlign=align;g.font=(bold?'bold ':'')+size+'px Arial';g.fillText(t,x,y,width)}
+ g.fillStyle=color;g.textAlign=align;g.font=(bold?'bold ':'')+size+'px Manrope, Arial';g.fillText(t,x,y,width)}
  function rect(x,y,w,h,color){g.fillStyle=color;g.fillRect(x,y,w,h)}
- rect(0,0,1500,905,'#F5F8F5');text(title,40,75,53,ink,'left',true);
+ rect(0,0,1500,905,'#F4F6F1');text(title,40,75,53,ink,'left',true);
  text('− Снижение',zero-20,146,37,'#B3292B','right',true);
  text('Рост +',zero+20,146,37,'#007244','left',true);
  text('Вклад',1210,146,38,ink,'right',true);text('Доля, %',1460,146,38,ink,'right',true);
@@ -1939,11 +1967,11 @@ function impactBars(field,key){
 }
 function barsPage(f){
  const page=document.createElement('canvas');page.width=1654;page.height=2339;
- const q=page.getContext('2d');q.fillStyle='white';q.fillRect(0,0,1654,2339);q.fillStyle='#113f35';
- q.font='bold 34px Arial';q.fillText('ВЛИЯНИЕ ПАРАМЕТРОВ    /    ДО И ПОСЛЕ ИМПОРТА EXCEL',80,106);
- q.font='bold 68px Arial';q.fillText(f.name,80,209);
+ const q=page.getContext('2d');q.fillStyle='white';q.fillRect(0,0,1654,2339);q.fillStyle='#164b36';
+ q.font='bold 34px Manrope, Arial';q.fillText('ВЛИЯНИЕ ПАРАМЕТРОВ    /    ДО И ПОСЛЕ ИМПОРТА EXCEL',80,106);
+ q.font='bold 68px Manrope, Arial';q.fillText(f.name,80,209);
  ['y','t'].forEach((key,i)=>q.drawImage(impactBars(f,key),77,285+970*i));
- q.font='29px Arial';q.fillText('Доля = вклад / итоговое изменение × 100 %. Отрицательная доля означает компенсацию изменения.',80,2220);q.fillText('Доля может превышать 100 %. При нулевом изменении показан прочерк. Цвет отражает знак вклада.',80,2270);
+ q.font='29px Manrope, Arial';q.fillText('Доля = вклад / итоговое изменение × 100 %. Отрицательная доля означает компенсацию изменения.',80,2220);q.fillText('Доля может превышать 100 %. При нулевом изменении показан прочерк. Цвет отражает знак вклада.',80,2270);
  return page
 }
 function addImpactCharts(files,data,ns,rel,links,cell,comparison){
@@ -2026,19 +2054,19 @@ function farmNotes(f){
 }
 function advicePage(data,c){
  const page=document.createElement('canvas');page.width=1654;page.height=2339;
- const q=page.getContext('2d'),green='#113f35';
- function text(t,x,y,size,color=green,bold=false){q.fillStyle=color;q.font=(bold?'bold ':'')+size+'px Arial';q.fillText(t,x,y,1450)}
+ const q=page.getContext('2d'),green='#164b36';
+ function text(t,x,y,size,color=green,bold=false){q.fillStyle=color;q.font=(bold?'bold ':'')+size+'px Manrope, Arial';q.fillText(t,x,y,1450)}
  q.fillStyle='white';q.fillRect(0,0,1654,2339);
  text('ПРОГНОЗ УРОЖАЯ    /    ИМПОРТ EXCEL    '+new Date(c.time).toLocaleString('ru-RU'),90,112,32,green,true);
  text('Выводы и рекомендации',90,225,77,green,true);
  text('Для каждого показателя выбран самый большой вклад по модулю.',90,295,36);
  data.forEach((f,i)=>{
  const start=365+875*i;
- q.fillStyle=i?'#fff2dc':'#e3f3eb';q.fillRect(88,start,1478,96);text(f.name,115,start+63,45,green,true);
+ q.fillStyle=i?'#fff2dc':'#e4f0e7';q.fillRect(88,start,1478,96);text(f.name,115,start+63,45,green,true);
  const lines=farmNotes(f);let y=start+163;
  lines.forEach((t,k)=>{
  if(k===(lines.length===5||lines.length===4?3:2)){text('Что проверить',100,y,37,'#09684b',true);y+=55}
- const size=k===0?42:36;q.font=(k===0?'bold ':'')+size+'px Arial';
+ const size=k===0?42:36;q.font=(k===0?'bold ':'')+size+'px Manrope, Arial';
  let line='';
  for(const word of t.split(' ')){
  if(q.measureText(line+' '+word).width>1430){text(line,100,y,size,green,k===0);line='';y+=47}
@@ -2090,9 +2118,9 @@ function optimalBox(box,state,i){
 }
 function optimalPage(state){
  const page=document.createElement('canvas');page.width=1654;page.height=2339;
- const q=page.getContext('2d'),green='#113f35',results=[0,1].map(i=>bestWater(state,i));
+ const q=page.getContext('2d'),green='#164b36',results=[0,1].map(i=>bestWater(state,i));
  function rect(y,h,color){q.fillStyle=color;q.fillRect(85,y,1484,h)}
- function text(t,x,y,size=34,color=green,bold=false,right=false,w=1480){q.font=(bold?'bold ':'')+size+'px Arial';q.fillStyle=color;q.textAlign=right?'right':'left';q.fillText(t,x,y,w)}
+ function text(t,x,y,size=34,color=green,bold=false,right=false,w=1480){q.font=(bold?'bold ':'')+size+'px Manrope, Arial';q.fillStyle=color;q.textAlign=right?'right':'left';q.fillText(t,x,y,w)}
  q.fillStyle='white';q.fillRect(0,0,1654,2339);
  text('ЭКОНОМИКА   /   ДОПОЛНИТЕЛЬНЫЙ ПОЛИВ ЗА СЕЗОН',85,115,31,green,true);
  text('При какой норме прибыль выше всего?',85,230,68,green,true);
@@ -2198,9 +2226,9 @@ function waterRender(state,ready){
 }
 function planPage(s){
  const p=farmPlan(s),page=document.createElement('canvas');page.width=1654;page.height=2339;
- const q=page.getContext('2d'),green='#113f35',limited=s.waterLimit!=null;
+ const q=page.getContext('2d'),green='#164b36',limited=s.waterLimit!=null;
  function rect(y,h,color){q.fillStyle=color;q.fillRect(85,y,1484,h)}
- function text(t,x,y,size=34,color=green,bold=false,right=false,w=1480){q.font=(bold?'bold ':'')+size+'px Arial';q.fillStyle=color;q.textAlign=right?'right':'left';q.fillText(t,x,y,w)}
+ function text(t,x,y,size=34,color=green,bold=false,right=false,w=1480){q.font=(bold?'bold ':'')+size+'px Manrope, Arial';q.fillStyle=color;q.textAlign=right?'right':'left';q.fillText(t,x,y,w)}
  rect(0,2339,'white');q.fillStyle='white';q.fillRect(0,0,1654,2339);
  text('ХОЗЯЙСТВО    /    ДОПОЛНИТЕЛЬНЫЙ ПОЛИВ ЗА СЕЗОН',85,115,31,green,true);
  text('Как распределить воду между полями',85,222,68,green,true);
@@ -2295,8 +2323,8 @@ function showScenarios(s,ready){
 }
 function scenarioPage(s){
  const page=document.createElement('canvas');page.width=2339;page.height=1654;
- const q=page.getContext('2d'),green='#113f35',list=scenarios(s);
- function text(t,x,y,size,color=green,bold=false,right=false,w=2100){q.font=(bold?'bold ':'')+size+'px Arial';q.fillStyle=color;q.textAlign=right?'right':'left';q.fillText(t,x,y,w)}
+ const q=page.getContext('2d'),green='#164b36',list=scenarios(s);
+ function text(t,x,y,size,color=green,bold=false,right=false,w=2100){q.font=(bold?'bold ':'')+size+'px Manrope, Arial';q.fillStyle=color;q.textAlign=right?'right':'left';q.fillText(t,x,y,w)}
  function box(x,y,w,h,col){q.fillStyle=col;q.fillRect(x,y,w,h)}
  box(0,0,2339,1654,'white');text('ДОПОЛНИТЕЛЬНЫЙ ПОЛИВ    /    ХОЗЯЙСТВО',95,116,34,green,true);
  text('Как лимит воды меняет урожай и прибыль',95,226,76,green,true);
@@ -2322,7 +2350,7 @@ function scenariosSheet(files,s,ns,rel,cell){
  function row(n,body,hidden=false){rows.push('<row r="'+n+'" '+(hidden?'hidden="1"':'ht="27" customHeight="1"')+'>'+body+'</row>')}
  function title(n,t,style=1){row(n,cell('A'+n,t,style));merges.push('<mergeCell ref="A'+n+':I'+n+'"/>')}
  title(1,'Сценарии дополнительного полива   /   Максимальная прибыль при разных лимитах');
- title(2,'Укажите собственные лимиты в голубых ячейках B15:E15. Пустые ячейки используют долю оптимального расхода без ограничений.',5);
+ title(2,'Укажите собственные лимиты в салатовых ячейках B15:E15. Пустые ячейки используют долю оптимального расхода без ограничений.',5);
  row(3,cell('A3','План',1)+cell('B3','Вода, м³',1)+cell('E3','Прибавка урожая, т',1)+cell('H3','Доп. прибыль, ₽',1));merges.push('<mergeCell ref="B3:D3"/>','<mergeCell ref="E3:G3"/>','<mergeCell ref="H3:I3"/>');
  row(4,['Сценарий','Лимит','Пшеница','Подсолнечник','Пшеница','Подсолнечник','Всего','Сумма','Разница'].map((v,i)=>cell('ABCDEFGHI'[i]+4,v,1)).join(''));
  const helpers=[];
@@ -2362,14 +2390,14 @@ function scenariosSheet(files,s,ns,rel,cell){
 }
 function scenarioPlot(list,j){
  const c=document.createElement('canvas');c.width=1500;c.height=620;
- const g=c.getContext('2d'),green='#113f35',colors=['#15765E','#CF7926','#694A89'];
+ const g=c.getContext('2d'),green='#164b36',colors=['#15765E','#CF7926','#694A89'];
  const title=['Распределение воды, м³','Прибавка урожая, т','Дополнительная прибыль, ₽'][j];
  function box(x,y,w,h,color){g.fillStyle=color;g.fillRect(x,y,w,h)}
  function text(t,x,y,size,align='left',bold=false,width=1200){
- g.font=(bold?'bold ':'')+size+'px Arial';g.fillStyle=green;g.textAlign=align;g.fillText(t,x,y,width)}
+ g.font=(bold?'bold ':'')+size+'px Manrope, Arial';g.fillStyle=green;g.textAlign=align;g.fillText(t,x,y,width)}
  const vals=list.map(r=>j===2?[r.v[6]]:j===1?r.v.slice(3,5):r.v.slice(1,3));
  const sums=vals.map(v=>v.reduce((a,b)=>a+b,0)),max=Math.max(...sums)||1;
- box(0,0,1500,620,'#F5F8F5');text(title,40,65,46,'left',true);
+ box(0,0,1500,620,'#F4F6F1');text(title,40,65,46,'left',true);
  if(j<2){['Пшеница','Подсолнечник'].forEach((v,k)=>{box(868+k*260,35,34,34,colors[k]);text(v,914+k*260,64,36)})}
  else text('По двум полям',1450,64,34,'right');
  box(35,97,197,494,'#E1EEE8');
@@ -2387,8 +2415,8 @@ function scenarioPlot(list,j){
 function scenariosChartsPage(s){
  const page=document.createElement('canvas');page.width=1654;page.height=2339;
  const q=page.getContext('2d'),list=scenarios(s);
- q.fillStyle='white';q.fillRect(0,0,1654,2339);q.fillStyle='#113f35';q.font='bold 64px Arial';q.fillText('Сравнение лимитов воды',77,120);
- q.font='32px Arial';q.fillText('Под столбцами указан лимит в м³. Символ ∞ означает отсутствие ограничения.',77,185);
+ q.fillStyle='white';q.fillRect(0,0,1654,2339);q.fillStyle='#164b36';q.font='bold 64px Manrope, Arial';q.fillText('Сравнение лимитов воды',77,120);
+ q.font='32px Manrope, Arial';q.fillText('Под столбцами указан лимит в м³. Символ ∞ означает отсутствие ограничения.',77,185);
  for(let i=0;i<3;i++)q.drawImage(scenarioPlot(list,i),77,245+665*i);
  q.fillText('Над столбцами показан итог по двум полям. Светлым фоном выделен текущий план.',77,2260);
  return page
@@ -2568,7 +2596,7 @@ async function openCalcLink(){
   $('fileOpen').hidden=i===3;
   if(!i)map.invalidateSize({pan:false});if(i===2)renderEco();
   if(i===3)showComparison();
-  window.scrollTo(0,0);
+  if(document.getElementById('farmIntro'))top.scrollIntoView();else window.scrollTo(0,0);
   if(idx!=null){const c=fields[+idx];c.scrollIntoView({block:'start'});c.setAttribute('tabindex','-1');c.focus({preventScroll:true})}
  }
  
@@ -2581,6 +2609,73 @@ async function openCalcLink(){
  });
 
  const statusMap=$('ruInfo');const markOk=()=>statusMap.toggleAttribute('data-ok',statusMap.textContent.startsWith('Спутник ·'));new MutationObserver(markOk).observe(statusMap,{childList:true});markOk();go(0);
+if(!isShared){
+const intro=document.createElement('div');
+intro.id='farmIntro';
+intro.innerHTML=`<div class="wrap"><div class="brand">${crest}Агропрогноз</div>
+<div class="farmScene"><div class="pitch"><div class="kicker">Калькулятор урожайности</div><div role="heading" aria-level="1" class="headline">Сколько дадут<br>ваши <em>поля?</em></div><p>Обведите два поля на спутниковой карте, сравните прогноз урожая и узнайте, какой полив окупится.</p>
+<button type="button">Рассчитать урожай <span>↓</span></button></div>
+<canvas aria-label="Объёмная модель хозяйства с двумя полями" role="img"></canvas></div></div>`;
+top.before(intro);
+intro.querySelector('button').onclick=()=>top.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+const c=intro.querySelector('canvas'),g=c.getContext('2d');
+c.width=1500;c.height=1320;
+let yaw=.62,lean=.51,tx=yaw,ty=lean,frame=0;
+function draw(){
+g.setTransform(2,0,0,2,0,0);g.clearRect(0,0,750,660);
+const co=Math.cos(yaw),si=Math.sin(yaw);
+function pt(x,y,z=0){return [375+49*(co*x-si*y),337+49*((si*x+co*y)*lean-z)]}
+function poly(color,...points){g.beginPath();for(const p of points)g.lineTo(...pt(...p));g.closePath();g.fillStyle=color;g.fill()}
+function tile(x,y,z,w,h,color){poly(color,[x,y,z],[x+w,y,z],[x+w,y+h,z],[x,y+h,z])}
+function box(x,y,z,w,d,h,a,b,f){
+poly(b,[x+w,y,z],[x+w,y+d,z],[x+w,y+d,z+h],[x+w,y,z+h]);
+poly(f,[x,y+d,z],[x+w,y+d,z],[x+w,y+d,z+h],[x,y+d,z+h]);
+tile(x,y,z+h,w,d,a)}
+function dot(x,y,z,r,col){g.fillStyle=col;g.beginPath();g.arc(...pt(x,y,z),49*r,0,7);g.fill()}
+g.save();g.shadowColor='#26432b66';g.shadowBlur=80;g.shadowOffsetY=48;tile(-4.8,-4.8,-1,9.6,9.6,'#543728');g.restore();
+box(-5,-5,-1.13,10,10,.62,'#986342','#593727','#835136');
+box(-5,-5,-.52,10,10,.4,'#a17a47','#815237','#ab7041');
+box(-5,-5,-.13,10,10,.13,'#9fbe5e','#537a36','#709447');
+tile(-.42,-5,.01,.84,10,'#f3d9a3');tile(-5,-2.36,.01,10,.7,'#f3d9a3');
+for(let j of [-.26,.19])tile(j,-5,.02,.08,10,'#e5bf85');
+let seed=17;const rand=()=>((seed=seed*16807%2147483647)/2147483647);
+function tree(x,y,h){
+tile(x-.18,y-.18,.03,.87,.42,'#78983e');box(x-.08,y-.08,0,.16,.16,h*.45,'#855537','#754335','#a16e39');
+for(let k=0;k<2;k++){
+for(let i=0;i<8;i++){const p=t=>[x+(.5-k*.15)*Math.cos(t*Math.PI/4),y+(.5-k*.15)*Math.sin(t*Math.PI/4),h*(.27+k*.27)];
+poly(['#23563c','#327149','#42894a','#70a443','#437939','#37663e','#204832','#295735'][i],p(i),p(i+1),[x,y,h*(.83+k*.22)])}}}
+for(let x of [-4.25,-3.45,-2.64,-1.6,3.8,4.42])tree(x,-4.25,1.3+rand());
+for(let x of [-4.5,-3.6,-2.7,-1.8])box(x,-3.48,0,.83,.68,.62,'#ffda83','#b27630','#df9c44');
+box(.74,-4.67,0,2.4,1.82,1.23,'#cd6841','#9d3e2d','#d95735');
+poly('#d95735',[.74,-2.85,1.22],[3.14,-2.85,1.22],[1.94,-2.85,2]);
+for(let i of [1,-1])poly(i>0?'#223c39':'#47675a',[1.94,-4.8,2.04],[1.94+i*1.39,-4.8,1.18],[1.94+i*1.39,-2.7,1.18],[1.94,-2.7,2.04]);
+box(1.37,-2.85,0,1.14,.04,1.08,'#fff6dc','#fff6dc','#fff6dc');box(1.46,-2.81,0,.96,.04,.99,'#63322c','#63322c','#63322c');
+for(let i of [0,1])poly('#ffecca',[1.46+i*.9,-2.76,0],[1.52+i*.9,-2.76,0],[2.42-i*.9,-2.76,.99],[2.36-i*.9,-2.76,.99]);
+dot(1.94,-2.83,1.42,.15,'#fff3d4');tree(4,-3.12,1.55);
+for(let f=0;f<2;f++){
+let x=f?.61:-4.8;tile(x,-1.5,.01,4.19,6.27,f?'#674522':'#bd812d');
+for(let i=0;i<32;i++){
+let y=-1.5+i*.195;
+box(x,y,.02,4.19,.145,.12,f?'#699d34':'#f3b73e','#77522a',f?'#325a27':'#c28626');
+for(let j=0;j<39;j++){
+let u=x+j*.106,v=y+rand()*.07,h=.18+rand()*.17;
+if(f){dot(u,v,h-.08,.085,['#539335','#7fb93b','#adce48'][j%3]);if(j%3===0)dot(u,v,h,.043,'#ffcb36')}
+else poly(rand()>.5?'#ffde68':'#ffbf35',[u,v,.13],[u+.11,v,.13],[u+.14,v,h],[u+.05,v,h+.04])
+}}}
+let y=1.18;
+box(-.3,y,.18,.6,1.07,.3,'#e9582c','#a32f17','#c03c18');
+box(-.24,y,.48,.48,.52,.45,'#b3dfe2','#26443d','#58818a');box(-.33,y-.06,.93,.66,.65,.09,'#fff6d4','#cec8a4','#f4e3b1');
+for(let j of [0,1]){dot(.31,y+.21+j*.68,.22,.25-j*.07,'#202e28');dot(.33,y+.21+j*.68,.22,.12-j*.04,'#e1c17d')}
+}
+draw();
+function move(){frame=0;yaw+=(tx-yaw)*.12;lean+=(ty-lean)*.12;draw();if(Math.abs(tx-yaw)+Math.abs(ty-lean)>.001)frame=requestAnimationFrame(move)}
+if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+c.onpointermove=e=>{tx=.62+.35*(e.offsetX/c.clientWidth-.5);ty=.51+.19*(e.offsetY/c.clientHeight-.5);if(!frame)move()};
+c.onpointerleave=()=>{tx=.62;ty=.51;if(!frame)move()}
+}
+}
+
+
  new ResizeObserver(()=>{if(mapBox.clientWidth)map.invalidateSize({pan:false})}).observe(mapBox)
 })();
 
@@ -2743,6 +2838,24 @@ dialog details{padding:15px 0}dialog summary{margin-bottom:16px}
 #ecoGrid output div:last-of-type{padding-top:10px;margin-top:8px}
 @media(prefers-reduced-motion:reduce){button{transition:none}}
 @media(min-width:1001px){#workspace #sat #map{position:absolute!important;inset:0;height:auto!important}}
+#farmIntro{background:radial-gradient(ellipse at 74% 48%,#e0efbf,transparent 50%),#f4f6ed;overflow:hidden}
+#farmIntro .wrap{min-height:100svh;display:flex;flex-direction:column;padding:30px 0}
+#farmIntro .brand{align-self:start}
+.farmScene{display:grid;grid-template-columns:45% 55%;flex:1;align-items:center;padding-bottom:3vh}
+.farmScene canvas{width:106%;height:auto;max-width:none;margin-left:-3%;display:block}
+.pitch{position:relative;z-index:1;padding-left:4%}
+.kicker{font-size:13px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:#466648;display:flex;align-items:center;gap:12px}
+.kicker:before{content:'';width:32px;height:3px;background:#88ae41}
+.headline{font-size:clamp(36px,5.15vw,75px);line-height:1.04;font-weight:800;letter-spacing:-.066em;margin:26px 0;color:#153f30}
+.headline em{font-style:normal;color:#62842c}
+.pitch p{font-size:clamp(17px,1.42vw,21px);line-height:1.56;color:#496254;max-width:24em;margin:0 0 34px}
+#farmIntro button{background:#164b36;color:white;border:0;border-radius:16px;padding:12px 14px 12px 24px;font-size:17px;gap:24px}
+#farmIntro button:hover{background:#236447}
+.pitch button span{background:#d8f78a;color:#153f30;border-radius:50%;width:36px;line-height:36px;font-size:22px}
+@media(max-width:800px){#farmIntro .wrap{padding:18px 0}.farmScene{display:flex;flex-direction:column;justify-content:center;padding:24px 0 0}.pitch{text-align:center;padding:0}.kicker{display:none}.headline{font-size:clamp(32px,10.8vw,66px);margin:0 0 14px}.pitch p{font-size:16px;margin:0 auto 18px}.farmScene canvas{width:min(100%,51svh);margin:0}#farmIntro button{padding:8px 10px 8px 18px;font-size:15px}}
+@media print{#farmIntro{display:none}}
+
+
 </style><!--Google Inc.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
