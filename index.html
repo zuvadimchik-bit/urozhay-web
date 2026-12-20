@@ -807,7 +807,7 @@ button:disabled{opacity:.45;cursor:default}input:read-only{color:#00634a;font-we
 <p>Для большинства культур использована середина диапазона из <a href="https://www.fao.org/4/s2022e/s2022e02.htm">таблицы 5 ФАО</a>. Для озимого рапса ориентир — 322 мм за сезон по <a href="https://earthpapers.net/agroekonomicheskaya-effektivnost-vozdelyvaniya-ozimogo-rapsa-na-semena-v-tersko-sulakskoy-podprovintsii-dagestana">таблице 1 автореферата Д. Сулейманова</a> (<a href="https://rsc05.ru/index.php/news/120-zemledelie.html">Дагестан, 2012</a>). В опыте 2008–2011 годов расход составил 3190–3220 м³/га. При наибольшем сборе семян 3,45 т/га расход составил 3220 м³/га, или 322 мм. Это фактическое водопотребление в конкретном опыте. Оно служит приближением, не устанавливает норму полива или оптимум для Кубани. <a href="https://vniimk.ru/news/osnovy-tekhnologii-vyrashchivaniya-ozimogo-rapsa/">ВНИИМК</a> указывает годовое количество осадков, которое нельзя подставлять вместо сезонной потребности.</p><p>Для риса не учтены затопление и потери на фильтрацию. Даты в карточках служат примером.</p>
 <p>Для своего расчёта укажите урожайность стандартного сорта при достаточном увлажнении. Региональное среднее подставлено условно и уже может отражать засуху. Поправку сорта возьмите из местных сравнительных испытаний. Если сорт уже учтён в базе, поставьте 0.</p>
 <p>Доля покрытия потребности равна сумме доступной влаги почвы на начало сезона, эффективных осадков и полезного полива, делённой на сезонную потребность в воде, максимум 100%. Учитывайте только воду, доступную корням. В жаркий сезон потребность может расти.</p>
-<p>Сбор = площадь × база × (1 + поправка сорта / 100) × максимум из 0 и (1 − Ky × доля дефицита). Справочные значения сезонного Ky взяты из <a href="https://www.fao.org/4/x5647e/x5647e0e.htm">таблицы 12 ФАО</a>. Для свёклы взята середина диапазона по корнеплодам. Для риса, озимого рапса и ярового ячменя подтверждённого российского сезонного Ky нет в использованных источниках. Ky = 1 означает сценарий, при котором относительное снижение урожая равно относительному дефициту воды. Можно задать свой сезонный Ky в карточке или строке 16 Excel. Не подставляйте вместо него Kc или расход воды на тонну. Водный баланс приближённо заменяет относительную эвапотранспирацию.</p>
+<p>Сбор = площадь × база × (1 + поправка сорта / 100) × максимум из 0 и (1 − Ky × доля дефицита). Для большинства культур использована <a href="https://www.fao.org/4/x5647e/x5647e0e.htm">таблица 12 ФАО</a>, для свёклы — середина диапазона по корнеплодам. Можно задать свой сезонный Ky в карточке или строке 16 Excel. Не подставляйте вместо него Kc или расход воды на тонну. Водный баланс приближённо заменяет относительную эвапотранспирацию.</p><p>Зарубежные сезонные Ky служат ориентирами. Для Краснодарского края они не калиброваны.</p><div id="kySources"></div>
 <p>Сценарии меняют только эффективные осадки на ±20%. Это проверка чувствительности. Модель не проверена на полях хозяйства, не загружает прогноз погоды и не учитывает сроки засухи, переувлажнение, болезни и питание. При сильном дефиците оценки особенно ненадёжны.</p></details>
 <script>
 const crops=[
@@ -816,14 +816,14 @@ const crops=[
  ['sun','Подсолнечник',1.57,600,1000,.95,'04-01','09-30','#629537','#ffca26','sun'],
  ['spring','Яровая пшеница',3.51,450,650,1.15,'03-15','07-31','#d7ae53','#fff1ac','grain'],
  ['corn','Кукуруза на зерно',3.81,500,800,1.25,'04-15','09-15','#538a31','#ffcf33','corn'],
- ['barley','Яровой ячмень',2.89,450,650,null,'03-01','06-30','#b89944','#f6d387','grain'],
+ ['barley','Яровой ячмень',2.89,450,650,1.10,'03-01','06-30','#b89944','#f6d387','grain'],
  ['soy','Соя',1.25,450,700,.85,'05-01','09-30','#477139','#a6c959','leaf'],
- ['rape','Озимый рапс',2.58,319,322,null,'09-01','06-15','#80a035','#ffe638','flower'],
+ ['rape','Озимый рапс',2.58,319,322,0.87,'09-01','06-15','#80a035','#ffe638','flower'],
  ['beet','Сахарная свёкла',30.12,550,750,.8,'03-15','09-30','#47683b','#a1b959','root'],
  ['potato','Картофель',13.56,500,700,1.1,'03-15','07-15','#629949','#f1dcff','flower'],
- ['rice','Рис',7.27,450,700,null,'05-01','09-30','#96bd54','#e2df87','rice'],
+ ['rice','Рис',7.27,450,700,1.10,'05-01','09-30','#96bd54','#e2df87','rice'],
  ['pea','Горох',2.53,350,500,1.15,'03-01','06-15','#488859','#dcf3bc','leaf']
-].map(([id,name,base,lo,hi,k,start,end,color,accent,type])=>({id,name,base,lo,hi,ky:k??1,assumed:k===null,start,end,color,accent,type,need:id==='rape'?322:(lo+hi)/2}));
+].map(([id,name,base,lo,hi,k,start,end,color,accent,type])=>({id,name,base,lo,hi,ky:k,start,end,color,accent,type,need:id==='rape'?322:(lo+hi)/2}));
 const selectedCrops=crops.slice(0,2);
 function profile(row,i){
  if(row.cropId===undefined)return crops[i];
@@ -834,12 +834,22 @@ function profile(row,i){
 function cropLabel(i){return selectedCrops[i].name}
 function numbered(i){return (i+1)+' · '+cropLabel(i)}
 function shortName(i){return 'Поле '+(i+1)}
+const kyRefs={
+ barley:{label:'Najarchi et al., 2011',doi:'10.5897/AJAR11.131',note:'Казвин, Иран. Оценка для ячменя без отдельной калибровки для ярового.'},
+ rice:{label:'Altınbilek & Kızıl, 2024',doi:'10.17482/uumfd.1470239',note:'Эдирне, Турция. Параметр модели TAGEM-SuET.'},
+ rape:{label:'Istanbulluoglu et al., 2010',doi:'10.1016/j.biosystemseng.2009.12.010',note:'Текирдаг, Турция. Полевой опыт с осенним посевом.'}
+};
+if(typeof document!=="undefined")for(const [id,ref] of Object.entries(kyRefs)){
+ const p=document.createElement('p'),link=document.createElement('a'),crop=crops.find(c=>c.id===id);
+ link.href='https://doi.org/'+ref.doi;link.textContent=ref.label;link.target='_blank';link.rel='noopener noreferrer';
+ p.append(crop.name+' · Ky '+crop.ky.toFixed(2).replace('.',',')+'. '+ref.note+' ',link);document.getElementById('kySources').append(p)
+}
 function cropNote(c){
- return (c.assumed?'Для этой культуры Ky по умолчанию условный. ':'')+(c.id==='rice'?'Без воды на затопление и фильтрацию. ':c.id==='rape'?'Ориентир 322 мм по опыту в Дагестане, 2008–2011. ':c.id==='beet'?'Ky для корнеплодов, середина диапазона. ':'')
+ return (kyRefs[c.id]?kyRefs[c.id].note+" Сверьте Ky с местными данными. ":"")+(c.id==='rice'?'Без воды на затопление и фильтрацию. ':c.id==='rape'?'Ориентир 322 мм по опыту в Дагестане, 2008–2011. ':c.id==='beet'?'Ky для корнеплодов, середина диапазона. ':'')
 }
 function kyStatus(p,value){
  if(value!==p.ky)return 'Задано в расчёте';
- if(p.assumed)return 'Допущение, нет местного Ky';
+ if(kyRefs[p.id])return kyRefs[p.id].label;
  return p.id==='beet'?'Середина диапазона ФАО':'ФАО, табл. 12'
 }
 function editSeasonKy(i){
@@ -1545,8 +1555,11 @@ get('downloadPDF').onclick=async()=>{
  rect(80,2079,1494,3,green);
  txt('Сбор = площадь × база × (1 + поправка сорта / 100) × max(0, 1 − Ky × доля дефицита).',80,2138,29);
  txt('Сценарная оценка. Архивная погода и модельная влажность могут отличаться от условий на поле.',80,2190,28,muted);
- txt('База · Краснодарстат, 2025, табл. 12.7. Справочные значения · ФАО, табл. 5 и 12. '+(state.rows.some((r,i)=>profile(r,i).id==='rape')?'Рапс · 322 мм, Д. Сулейманов, Дагестан, 2008–2011, табл. 1.':''),80,2250,24,muted);
- txt(state.rows.map((r,i)=>'Поле '+(i+1)+' · Ky '+fmt(r.ky,2)+' · '+kyStatus(profile(r,i),r.ky)+(r.cropId==='rice'?' · без затопления':'')).join('     /     '),80,2292,23,muted); const url=URL.createObjectURL(makePDF(c,state.comparison,state)),link=document.createElement('a');link.href=url;link.download='urozhay-'+now.toISOString().slice(0,10)+'.pdf';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+ txt('База · Краснодарстат, 2025, табл. 12.7. Справочные значения · ФАО, табл. 5 и 12. '+(state.rows.some((r,i)=>profile(r,i).id==='rape')?'Рапс · 322 мм, Д. Сулейманов, Дагестан, 2008–2011, табл. 1.':''),80,2230,22,muted);
+ state.rows.forEach((r,i)=>{
+ const p=profile(r,i),ref=kyRefs[p.id];
+ txt('Поле '+(i+1)+' · '+p.name+' · Ky '+fmt(r.ky,2)+' · '+kyStatus(p,r.ky)+(ref&&r.ky===p.ky?' · DOI '+ref.doi+(p.id==='barley'?' · аналог':p.id==='rice'?' · модель':''):'')+(p.id==='rice'?' · без затопления':''),80,2265+i*32,22,muted)
+ }); const url=URL.createObjectURL(makePDF(c,state.comparison,state)),link=document.createElement('a');link.href=url;link.download='urozhay-'+now.toISOString().slice(0,10)+'.pdf';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
  report.textContent=maps.some(m=>m.missing)?'PDF готов. Недоступные снимки заменены схемами.':'Отчёт PDF подготовлен для печати на A4.'
  }catch(err){console.error(err);report.textContent='Не удалось создать PDF. Повторите экспорт.'}finally{button.disabled=false}
 };
@@ -1602,10 +1615,14 @@ function excelReport(state){
  band(34,'База · Краснодарстат, 2025, табл. 12.7. Вода · ФАО, табл. 5. Рапс · Д. Сулейманов, Дагестан, табл. 1.',5);
  pair(35,'Ориентир, т/га',(k,i)=>[profile(state.rows[i],i).base,5]);
  pair(36,'Ориентир за сезон, мм',(k,i)=>{const p=profile(state.rows[i],i);return [p.id==='rape'?'322 (опыт 319–322)':p.lo+'–'+p.hi,5]});
- band(37,'Ky = 1 для ячменя, рапса и риса — допущение. Рис без затопления. Цены проверьте на листе «Полив».',5);
+ band(37,'Зарубежные Ky не калиброваны для Кубани. Рис без затопления. Проверьте цены на листе «Полив».',5);
  band(38,'Культуры выбирайте в калькуляторе до выгрузки. При импорте восстанавливаются B3:C3 и значения B9:C16.',5);
  pair(39,'Источник Ky на момент экспорта',(k,i)=>[kyStatus(profile(state.rows[i],i),state.rows[i].ky),5]);
  if(state.rows.some(r=>r.cropId==='rape'))band(40,'Рапс · 322 мм по опыту 2008–2011 гг. в Дагестане. Это не норма полива для Краснодарского края.',5);
+ Object.entries(kyRefs).forEach(([id,ref],j)=>{
+ const p=crops.find(c=>c.id===id);
+ band(41+j,p.name+' · Ky '+fmt(p.ky,2)+' · '+ref.label+' · DOI '+ref.doi+({rice:' · модель',barley:' · аналог'}[id]||''),5)
+ });
 
  const rules=['9 9 0.0001 1000000','10 10 0 200','11 11 0 2000','12 12 0 5000','13 13 1 5000','14 14 -100 100','15 15 0 5000','16 16 0 2'].map(str=>{let [a,b,min,max]=str.split(' ');return '<dataValidation type="decimal" operator="between" showErrorMessage="1" error="Допустимый диапазон от '+min+' до '+max+'" sqref="B'+a+':C'+b+'"><formula1>'+min+'</formula1><formula2>'+max+'</formula2></dataValidation>'});
  const sheet='<worksheet xmlns="'+ns+'"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0" showGridLines="0"><pane ySplit="3" topLeftCell="A4" state="frozen"/></sheetView></sheetViews><cols><col min="1" max="1" width="40" customWidth="1"/><col min="2" max="3" width="26" customWidth="1"/></cols><sheetData>'+rows.join('')+'</sheetData><mergeCells count="'+merges.length+'">'+merges.join('')+'</mergeCells><dataValidations count="8">'+rules.join('')+'</dataValidations><pageMargins left="0.35" right="0.35" top="0.45" bottom="0.45" header="0.2" footer="0.2"/><pageSetup paperSize="9" fitToWidth="1" fitToHeight="1"/></worksheet>';
@@ -1747,6 +1764,10 @@ function areaNotice(i){
  const p=selectedCrops[i];
  note.append(' · '+kyStatus(p,kyValues[i])+' ');
  const edit=document.createElement('button');edit.type='button';edit.textContent='Изменить Ky';edit.onclick=()=>editSeasonKy(i);note.append(edit);
+ if(kyRefs[p.id]&&kyValues[i]!==p.ky){
+ const apply=document.createElement('button');apply.type='button';apply.textContent='Взять Ky '+fmt(p.ky,2)+' из публикации';
+ apply.onclick=()=>{kyValues[i]=p.ky;update();queueSave()};note.append(' ',apply)
+ }
  const need=card.querySelectorAll(':scope > label input')[4];
  if(p.id==='rape'&&need.valueAsNumber!==p.need){
   const apply=document.createElement('button');apply.type='button';apply.textContent='Взять 322 мм для рапса';
@@ -2738,11 +2759,12 @@ intro.innerHTML=`<div class="wrap"><div class="brand">${crest}Агропрогн
 <button type="button">Рассчитать урожай <span>↓</span></button></div>
 <canvas aria-label="Объёмная модель хозяйства с двумя полями" role="img"></canvas></div></div>`;
 top.before(intro);
+let dismissed=isShared;intro.hidden=dismissed;
 const home=top.querySelector('.brand');
 home.role='button';home.tabIndex=0;home.title='Показать ферму';home.style.cursor='pointer';
-home.onclick=()=>window.scrollTo({top:0,behavior:reduced.matches?'instant':'smooth'});
+home.onclick=()=>{dismissed=false;intro.hidden=false;window.scrollTo({top:0,behavior:'instant'});measureCamera();wake()};
 home.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();home.click()}};
-if(isShared)top.scrollIntoView();
+
 intro.querySelector('button').onclick=()=>$('overview').hidden?go(0):top.scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
 const c=intro.querySelector('canvas'),g=c.getContext('2d');
 c.width=1500;c.height=1320;
@@ -3046,10 +3068,10 @@ function label(){
  toggle.setAttribute('aria-label',toggle.title)
 }
 let last=0;
-function wake(){if(!frame&&!document.hidden)frame=requestAnimationFrame(run)}
+function wake(){if(!dismissed&&!frame&&!document.hidden)frame=requestAnimationFrame(run)}
 function run(now){
  frame=0;
- if(document.hidden||progress>=1){last=0;return}
+ if(dismissed||document.hidden||progress>=1){last=0;return}
  if(last&&now-last<32){wake();return}
  if(last&&!paused)time+=Math.min(.08,(now-last)/1000);
  last=now;yaw+=(tx-yaw)*.21;lean+=(ty-lean)*.21;
@@ -3061,6 +3083,7 @@ toggle.onclick=()=>{paused=!paused;label();last=0;wake()};
 const pitch=intro.querySelector('.pitch'),logo=intro.querySelector('.brand');
 let height,cx,cy,scale,endX,endY;
 function measureCamera(){
+ if(dismissed)return;
  height=Math.max(1,intro.offsetHeight-1);
  const dest=mapBox.getBoundingClientRect();
  cx=c.offsetLeft+c.offsetWidth/2;cy=c.offsetTop+c.offsetHeight/2;
@@ -3070,6 +3093,12 @@ function measureCamera(){
  follow()
 }
 function follow(){
+ if(dismissed)return;
+ if(scrollY>=height){
+  const offset=Math.max(0,scrollY-intro.offsetHeight);
+  dismissed=true;progress=1;last=0;intro.hidden=true;
+  window.scrollTo({top:offset,behavior:'instant'});return
+ }
  const p=reduced.matches?0:clamp(scrollY/height);
  if(progress===1&&p===1)return;
  progress=p;
