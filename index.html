@@ -2614,6 +2614,7 @@ const intro=document.createElement('div');
 intro.id='farmIntro';
 intro.innerHTML=`<div class="wrap"><div class="brand">${crest}Агропрогноз</div>
 <div class="farmScene"><div class="pitch"><div class="kicker">Калькулятор урожайности</div><div role="heading" aria-level="1" class="headline">Сколько дадут<br>ваши <em>поля?</em></div><p>Обведите два поля на спутниковой карте, сравните прогноз урожая и узнайте, какой полив окупится.</p>
+<div class="reaping"><div class="reapCaption"></div><div class="reapValue"><b></b> <span></span></div><div class="reapTrack"><div></div></div></div>
 <button type="button">Рассчитать урожай <span>↓</span></button></div>
 <canvas aria-label="Объёмная модель хозяйства с двумя полями" role="img"></canvas></div></div>`;
 top.before(intro);
@@ -2622,16 +2623,39 @@ const c=intro.querySelector('canvas'),g=c.getContext('2d');
 c.width=1500;c.height=1320;
 let yaw=.62,lean=.51,tx=yaw,ty=lean,frame=0;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)');
-let time=2.6,progress=0,paused=reduced.matches;
+let time=0,progress=0,paused=reduced.matches;
 const clamp=t=>Math.max(0,Math.min(1,t));
 function smooth(t){t=clamp(t);return t*t*(3-2*t)}
+const meter=intro.querySelector('.reaping'),caption=meter.querySelector('.reapCaption'),amount=meter.querySelector('b'),goal=meter.querySelector('span'),bar=meter.querySelector('.reapTrack div');
+const tonFormat=new Intl.NumberFormat('ru-RU',{minimumFractionDigits:1,maximumFractionDigits:1});
+let harvest=null;
+function refreshForecast(){
+ const result=projection(snapshot());
+ harvest=fields.every(el=>el.querySelector('section strong'))&&Number.isFinite(result.totalT)?result:null;
+ goal.textContent=harvest?'из '+tonFormat.format(result.totalT)+' т':'';
+ wake()
+}
+function journey(seconds){
+ const t=seconds%44,field=Number(t>=20),cycle=t-field*20;
+ const pass=Math.min(3,Math.floor(cycle/5)),dir=pass%2?-1:1;
+ const phase=cycle-pass*5,travel=clamp(phase/4),turn=clamp(phase-4)*Math.PI;
+ const lane=1.0475,returning=cycle>=19,back=smooth((cycle-19)/(field?5:1));
+ const start=field?.61:-4.8,finish=field?-4.8:.61;
+ const X=start+lane*(pass+.5)+(pass<3?.5*lane*(1-Math.cos(turn)):(finish-start-3*lane)*back);
+ const Y=1.62+dir*(travel-.5)*5.35+(pass<3?dir*.52*Math.sin(turn):-.78*Math.sin(Math.PI*back));
+ const angle=returning?Math.PI*(1+(field?1:-1)*back):pass%2?Math.PI-turn:turn;
+ const fraction=(pass+travel)/4;
+ return {field,pass,travel,dir,lane,returning,back,X,Y,angle,parts:field?[1,fraction]:[fraction,0]}
+}
 function draw(){
-const cycle=time%32,pass=Math.min(3,Math.floor(cycle/7.5)),dir=pass%2?-1:1;
-const phase=cycle-pass*7.5,travel=clamp(phase/6),turn=clamp((phase-6)/1.5)*Math.PI;
-const lane=1.0475,returning=cycle>28.5,back=smooth((cycle-28.5)/3.5);
-const X=-4.8+lane*(pass+.5)+(pass<3?.5*lane*(1-Math.cos(turn)):-3*lane*back);
-const Y=1.62+dir*(travel-.5)*5.35+(pass<3?dir*.52*Math.sin(turn):-.63*Math.sin(Math.PI*back));
-const angle=returning?Math.PI*(1+back):pass%2?Math.PI-turn:turn;
+const {field,pass,travel,dir,lane,returning,back,X,Y,angle,parts}=journey(time);
+const tonnes=harvest?harvest.fields.reduce((sum,f,i)=>sum+parts[i]*f.harvestT,0):0;
+const status=!harvest?'Проверьте параметры полей':returning?(field?'Уборка завершена':'Переезд на поле 2'):'Поле '+(field+1)+' · '+harvest.fields[field].crop;
+const labelText='Модель уборки · '+status;
+if(caption.textContent!==labelText)caption.textContent=labelText;
+const shown=harvest?tonFormat.format(tonnes)+' т':'—';
+if(amount.textContent!==shown)amount.textContent=shown;
+bar.style.transform='scaleX('+(harvest?.totalT?tonnes/harvest.totalT:0)+')';
 const zoom=smooth(progress),tilt=lean+(.98-lean)*zoom;
 let vehicle=false;
 
@@ -2672,15 +2696,19 @@ for(let f=0;f<2;f++){
 let x=f?.61:-4.8;tile(x,-1.5,.01,4.19,6.27,f?'#674522':'#bd812d');
 for(let i=0;i<32;i++){
 let y=-1.5+i*.195;
-if(!f)tile(x,y,.02,4.19,.15,'#dca052');
-else box(x,y,.02,4.19,.145,.12,f?'#699d34':'#f3b73e','#77522a',f?'#325a27':'#c28626');
+tile(x,y,.02,4.19,.15,f?'#946633':'#dca052');
 for(let j=0;j<39;j++){
 let u=x+j*.106,v=y+rand()*.07,h=.18+rand()*.17;
-if(f){dot(u,v,h-.08,.085,['#539335','#7fb93b','#adce48'][j%3]);if(j%3===0)dot(u,v,h,.043,'#ffcb36')}
-else {
- const band=Math.floor((u-x)/lane),color=rand()>.5?'#ffde68':'#ffbf35';
- const cut=band<pass||band===pass&&(travel===1||dir*(v-Y)<.52);
- const growth=cut?smooth((cycle-28.5)/3.5):1;
+const band=Math.min(3,Math.floor((u-x+.053)/lane));
+const cut=f<field||f===field&&(band<pass||band===pass&&(travel===1||dir*(v-Y)<.52));
+const growth=cut?(field&&returning?smooth((back-.62)/.38):0):1;
+if(f){
+ const col=['#539335','#7fb93b','#adce48'][j%3];
+ if(!growth){if(j%3===0)dot(u,v,.045,.025,'#d4ab58');continue}
+ dot(u,v,.04+(h-.12)*growth,.085*growth,col);
+ if(j%3===0)dot(u,v,.04+(h-.04)*growth,.043*growth,'#ffcb36')
+}else {
+ const color=rand()>.5?'#ffde68':'#ffbf35';
  const base=.035+growth*.095,tip=.055+growth*(h-.055);
  poly(color,[u,v,base],[u+.11,v,base],[u+.14,v,tip],[u+.05,v,tip+.04*growth])
 }
@@ -2760,7 +2788,8 @@ reduced.addEventListener('change',()=>{paused=reduced.matches;label();follow()})
 window.addEventListener('scroll',follow,{passive:true});
 window.addEventListener('resize',measure);
 new ResizeObserver(measure).observe(intro);
-label();draw();measure()
+new MutationObserver(refreshForecast).observe(total,{childList:true});
+refreshForecast();label();draw();measure()
 }
 
  new ResizeObserver(()=>{if(mapBox.clientWidth)map.invalidateSize({pan:false})}).observe(mapBox)
@@ -2948,6 +2977,14 @@ dialog details{padding:15px 0}dialog summary{margin-bottom:16px}
 #farmIntro .farmPause:hover{background:#d8f78a}
 @media(max-width:800px){#farmIntro .farmPause{top:14px}}
 #farmIntro ~ .shell{min-height:calc(100dvh - 60px)}
+#farmIntro .pitch p{margin-bottom:20px}
+.reaping{width:min(100%,360px);margin:0 0 24px;color:#164b36}
+.reapCaption{font-size:13px;font-weight:700;color:#496254}
+.reapValue{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 10px;font-size:16px}
+.reapValue b{font-size:32px;letter-spacing:-.04em;font-weight:800}
+.reapTrack{height:6px;border-radius:8px;overflow:hidden;background:#dce5ce;margin-top:6px}
+.reapTrack div{height:100%;background:#60882e;transform-origin:left}
+@media(max-width:800px){.reaping{margin:0 auto 15px;max-width:290px}.reapValue{justify-content:center}.reapValue b{font-size:26px}.reapCaption{font-size:12px}#farmIntro .pitch p{margin-bottom:12px}.farmScene canvas{width:min(100%,45svh)}}
 </style><!--Google Inc.
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
