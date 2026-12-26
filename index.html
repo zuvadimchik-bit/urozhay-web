@@ -3242,15 +3242,63 @@ function label(){
  toggle.title=paused?'Продолжить уборку':'Приостановить уборку';
  toggle.setAttribute('aria-label',toggle.title)
 }
+
+// Build the glyph silhouette from the actual projected fields, not a fixed illustration.
+let forming=!dismissed&&!reduced.matches,elapsed=0,sampler=null;
+function finishFormation(){forming=false;sampler=null}
+function formFarm(){
+ if(!forming)return;
+ if(reduced.matches||progress>0||paused||elapsed>=3.15){finishFormation();return}
+ const cols=c.clientWidth<500?50:75,step=750/cols,rows=660/step;
+ if(!sampler||sampler.canvas.width!==cols){
+  const grid=document.createElement('canvas');grid.width=cols;grid.height=rows;
+  sampler=grid.getContext('2d',{willReadFrequently:true});
+  if(!sampler){finishFormation();return}
+ }
+ sampler.clearRect(0,0,cols,rows);sampler.drawImage(c,0,0,cols,rows);
+ const rgba=sampler.getImageData(0,0,cols,rows).data;
+ g.save();g.setTransform(2,0,0,2,0,0);
+ g.font='bold '+step*1.14+'px monospace';g.textAlign='center';g.textBaseline='middle';
+ const glyphs='01+*#%:./=';
+ for(let i=0;i<cols;i++){
+  const seed=(i*67%103)/103, x=(i+.5)*step;
+  const start=.04+.48*seed+.24*Math.abs(2*i/cols-1);
+  const front=(elapsed-start)*1.12;
+  const solid=(elapsed-1.08-start*.52)*.64;
+  // A soft edge reveals the live tractor and the terrain behind the rain.
+  const y0=660*solid;
+  const mask=g.createLinearGradient(0,y0-72,0,y0+16);
+  mask.addColorStop(0,'rgba(0,0,0,0)');mask.addColorStop(1,'#000');
+  g.globalCompositeOperation='destination-out';g.globalAlpha=1;g.fillStyle=mask;
+  g.fillRect(i*step,0,step,660);
+  g.globalCompositeOperation='source-over';
+  const drift=(elapsed*(.56+.25*seed)+seed*4)%1.25;
+  for(let j=0;j<rows;j++){
+   const k=4*(j*cols+i),y=(j+.5)/rows,fade=smooth((y-solid+.105)/.14);
+   if(!fade)continue;
+   const hit=rgba[k+3]>88,lock=hit?smooth((front-y+.27)/.32):0;
+   const trail=clamp(1-(drift-y)*3.1)*(drift>=y?1:0);
+   const id=(i*47+j*23+i*j*3)%101;
+   const rain=trail*(1-lock)*(1-smooth((elapsed-1.12)/.76));
+   if(!lock&&rain<.03)continue;
+   const r=rgba[k],b=rgba[k+2],v=rgba[k+1];
+   g.fillStyle=lock>.24?(r>v*1.55?'#ce5721':r>180&&v>135&&b<145?'#b88713':v>r?'#347043':'#174e3c'):'#428651';
+   g.globalAlpha=fade*(lock*(.67+.33*id/100)+rain*.75);
+   const digit=lock>.85?id%6:(id+Math.floor(elapsed*11))%glyphs.length;
+   g.fillText(glyphs[digit],x,660*y-(1-lock)*step*(1-(elapsed*8+seed)%1))
+  }
+ }
+ g.restore()
+}
 let last=0;
 function wake(){if(!dismissed&&!frame&&!document.hidden)frame=requestAnimationFrame(run)}
 function run(now){
  frame=0;
  if(dismissed||document.hidden||progress>=1){last=0;return}
  if(last&&now-last<32){wake();return}
- if(last&&!paused)time+=Math.min(.08,(now-last)/1000);
+ if(last&&!paused){if(forming)elapsed+=(now-last)/1000;else time+=Math.min(.08,(now-last)/1000)}
  last=now;yaw+=(tx-yaw)*.21;lean+=(ty-lean)*.21;
- draw();
+ draw();formFarm();
  if(!paused||Math.abs(tx-yaw)+Math.abs(ty-lean)>.002)wake();
  else last=0
 }
@@ -3271,7 +3319,7 @@ function follow(){
  if(dismissed)return;
  if(scrollY>=height){
   const offset=Math.max(0,scrollY-intro.offsetHeight);
-  dismissed=true;progress=1;last=0;intro.hidden=true;
+  finishFormation();dismissed=true;progress=1;last=0;intro.hidden=true;
   window.scrollTo({top:offset,behavior:'instant'});return
  }
  const p=reduced.matches?0:clamp(scrollY/height);
@@ -3299,7 +3347,7 @@ window.addEventListener('resize',measureCamera);
 new ResizeObserver(measureCamera).observe(intro);
 const farmSync=new MutationObserver(refreshForecast);
 for(const node of [total,$('size0'),$('size1')])farmSync.observe(node,{childList:true});
-refreshForecast();label();draw();measureCamera()
+refreshForecast();label();draw();formFarm();measureCamera()
 }
 
 
