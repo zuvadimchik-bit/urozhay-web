@@ -3245,10 +3245,14 @@ function label(){
 
 // Build the glyph silhouette from the actual projected fields, not a fixed illustration.
 let forming=!dismissed&&!reduced.matches,elapsed=0,sampler=null;
+const formationSeconds=4.05;
+const ripple={x:0,y:0,stamp:-Infinity};
 function finishFormation(){forming=false;sampler=null}
 function formFarm(){
  if(!forming)return;
- if(reduced.matches||progress>0||paused||elapsed>=3.15){finishFormation();return}
+ if(reduced.matches||progress>0||paused||elapsed>=formationSeconds){finishFormation();return}
+ const phase=elapsed*3.15/formationSeconds;
+ const pulse=1-smooth((performance.now()-ripple.stamp-90)/550);
  const cols=c.clientWidth<500?50:75,step=750/cols,rows=660/step;
  if(!sampler||sampler.canvas.width!==cols){
   const grid=document.createElement('canvas');grid.width=cols;grid.height=rows;
@@ -3263,8 +3267,8 @@ function formFarm(){
  for(let i=0;i<cols;i++){
   const seed=(i*67%103)/103, x=(i+.5)*step;
   const start=.04+.48*seed+.24*Math.abs(2*i/cols-1);
-  const front=(elapsed-start)*1.12;
-  const solid=(elapsed-1.08-start*.52)*.64;
+  const front=(phase-start)*1.12;
+  const solid=(phase-1.08-start*.52)*.64;
   // A soft edge reveals the live tractor and the terrain behind the rain.
   const y0=660*solid;
   const mask=g.createLinearGradient(0,y0-72,0,y0+16);
@@ -3272,20 +3276,32 @@ function formFarm(){
   g.globalCompositeOperation='destination-out';g.globalAlpha=1;g.fillStyle=mask;
   g.fillRect(i*step,0,step,660);
   g.globalCompositeOperation='source-over';
-  const drift=(elapsed*(.56+.25*seed)+seed*4)%1.25;
+  const drift=(phase*(.56+.25*seed)+seed*4)%1.25;
   for(let j=0;j<rows;j++){
    const k=4*(j*cols+i),y=(j+.5)/rows,fade=smooth((y-solid+.105)/.14);
    if(!fade)continue;
    const hit=rgba[k+3]>88,lock=hit?smooth((front-y+.27)/.32):0;
    const trail=clamp(1-(drift-y)*3.1)*(drift>=y?1:0);
    const id=(i*47+j*23+i*j*3)%101;
-   const rain=trail*(1-lock)*(1-smooth((elapsed-1.12)/.76));
+   const rain=trail*(1-lock)*(1-smooth((phase-1.12)/.76));
    if(!lock&&rain<.03)continue;
    const r=rgba[k],b=rgba[k+2],v=rgba[k+1];
    g.fillStyle=lock>.24?(r>v*1.55?'#ce5721':r>180&&v>135&&b<145?'#b88713':v>r?'#347043':'#174e3c'):'#428651';
    g.globalAlpha=fade*(lock*(.67+.33*id/100)+rain*.75);
-   const digit=lock>.85?id%6:(id+Math.floor(elapsed*11))%glyphs.length;
-   g.fillText(glyphs[digit],x,660*y-(1-lock)*step*(1-(elapsed*8+seed)%1))
+   const digit=lock>.85?id%6:(id+Math.floor(phase*11))%glyphs.length;
+   let px=x,py=660*y-(1-lock)*step*(1-(phase*8+seed)%1);
+   if(pulse>0){
+    const dx=px-ripple.x,dy=py-ripple.y,dist=Math.hypot(dx,dy);
+    if(dist<116){
+     // Push glyphs outward, then let them settle back onto the live silhouette.
+     const force=pulse*smooth(1-dist/116);
+     const shift=force*24/Math.max(1,dist);
+     px+=dx*shift;py+=dy*shift;
+     if(force>.19)g.fillStyle=force>.5?'#bc640c':'#0a603e';
+     g.globalAlpha=Math.min(1,g.globalAlpha*(1+force));
+    }
+   }
+   g.fillText(glyphs[digit],px,py)
   }
  }
  g.restore()
@@ -3338,6 +3354,10 @@ function follow(){
  wake()
 }
 c.onpointermove=e=>{if(paused||progress>.1||e.pointerType==='touch')return;
+ if(forming){
+  ripple.x=750*e.offsetX/c.clientWidth;ripple.y=660*e.offsetY/c.clientHeight;
+  ripple.stamp=performance.now();
+ }
  tx=.62+.35*(e.offsetX/c.clientWidth-.5);ty=.51+.19*(e.offsetY/c.clientHeight-.5);wake()};
 c.onpointerleave=()=>{tx=.62;ty=.51;wake()};
 document.addEventListener('visibilitychange',()=>{last=0;wake()});
